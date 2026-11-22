@@ -39,7 +39,7 @@ SKIP_CHANNELS = (50, 51)
 
 
 def _mags(flux, ebv, reg, band):
-    R = _G["R"][band][reg]
+    R = np.asarray(_G["R"][band])[reg]
     with np.errstate(divide="ignore", invalid="ignore"):
         m = 22.5 - 2.5 * np.log10(flux) - R * ebv
     return np.where(flux > 0, m, np.inf)
@@ -142,6 +142,8 @@ W1_BINS = np.linspace(-1, 9, 101)      # asinh(flux / 0.01 MJy/sr)
 
 
 def spx_sample(tile):
+    import warnings
+    warnings.simplefilter("ignore", RuntimeWarning)     # channels 50, 51 are blank (all NaN)
     P = _G["P"]
     path = G.tile_path(tile)
     F = fitsio.FITS(path)

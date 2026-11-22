@@ -31,7 +31,9 @@ work/                  intermediate files of the pipeline (can be deleted, excep
 All datasets are contiguous and uncompressed (memory-mappable at `dataset.id.get_offset()`).
 
 Attributes: `tile, n_src, n_desi, n_desi_matched, n_src_north, n_pix_occupied, frac_rand,
-frac_grz, frac_grz_clean, max_per_pixel, t_sec, version, git`.
+frac_grz, frac_grz_clean, max_per_pixel, n_dup` (duplicate REGION, BRICKID, OBJID; 0), `t_sec,
+version, git`. `frac_*` are the mean over the tile of the coverage counts divided by the
+expected number of randoms per cell.
 
 ### `/src`: Legacy Surveys DR11 sources
 
@@ -96,7 +98,7 @@ under the pixel of its DR11 source; the others under their own pixel (`P_OWN`).
 
 ### `/cov`: coverage from the DR11 randoms
 
-`counts` (uint8, [24, 128, 128]) and `means` (float32, [7, 128, 128]) on the NSIDE-4096 cells
+`counts` (uint8, [32, 128, 128]) and `means` (float32, [7, 128, 128]) on the NSIDE-4096 cells
 (4 x 4 image pixels), from all 20 `randoms-1-*.fits` files (2500 per deg2 each: about 10.2
 randoms expected per cell; sum 2 x 2 cells for about 41). Names in the attributes
 `count_names`, `mean_names`:
@@ -104,7 +106,7 @@ randoms expected per cell; sum 2 x 2 cells for about 41). Names in the attribute
 - `N_RAND`: randoms in the cell (randoms exist only on DR11 bricks), region rule as the sources;
 - `N_OBS_{G,R,I,Z}`: with NOBS >= 1 in the band; `N_OBS_GRZ`: in all of g, r, z;
 - `N_GRZ_CLEAN`: N_OBS_GRZ and MASKBITS has none of BRIGHT (1), GALAXY (12), CLUSTER (13);
-- `N_MASKBIT_b` (b = 0..16): randoms with MASKBITS bit b set; `N_MASKBIT_HIGHER`: any bit > 16;
+- `N_MASKBIT_b` (b = 0..23): randoms with MASKBITS bit b set; `N_MASKBIT_HIGHER`: any bit > 23;
 - means: `GALDEPTH_{G,R,I,Z}` over randoms observed in the band, `PSFDEPTH_W1`, `PSFDEPTH_W2`,
   `EBV` over all randoms; NaN without randoms.
 

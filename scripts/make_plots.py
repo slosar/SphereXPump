@@ -25,6 +25,8 @@ plt.rcParams.update({
     "axes.spines.right": False, "lines.linewidth": 1.6, "legend.frameon": False, "figure.facecolor": "white",
 })
 REG = ["north", "south"]
+NMGY_MJYSR = 3.631e-12 / (4 * np.pi / (12 * 16384 ** 2))    # 1 nanomaggy in one SPHEREx pixel, in MJy/sr
+NOISY = [14, 15, 16]      # 1.05-1.10 micron: background and noise many times the neighbours (He I 1.083?)
 
 
 def save(fig, out, name):
@@ -252,6 +254,9 @@ def spherex(X, out):
         ax.plot(wl[o], med[n, o], color=SER[n], label=f"{lab}  ({npix[n] / npix.sum() * 100:.1f}% of pixels)")
     ax.set_xlabel("wavelength (µm)")
     ax.set_ylabel("median pixel intensity (MJy/sr)")
+    for c in NOISY:
+        ax.axvline(wl[c], color=GRID, lw=3, zorder=0)
+    ax.set_yscale("log")
     ax.set_title(f"SPHEREx pixels by number of LS sources ({len(X['tiles'])} tiles)")
     ax.legend(fontsize=7.5)
     ax = axs[1]
@@ -282,51 +287,58 @@ def spherex(X, out):
     axs[0].set_title("Layout check: LS W1 vs SPHEREx (asinh axes)")
     ax = axs[2]
     nh = X["nhits_hist"]
-    medh = [np.searchsorted(np.cumsum(h), h.sum() / 2) for h in nh]
-    ax.plot(wl[o], np.array(medh)[o], ".", color=SER[0], ms=4)
+    q = lambda h, f: np.searchsorted(np.cumsum(h), f * h.sum()) if h.sum() else np.nan
+    for f, lab, ls in [(0.05, "5%", ":"), (0.5, "median", "-"), (0.95, "95%", ":")]:
+        ax.plot(wl[o], np.array([q(h, f) for h in nh], float)[o], ls, color=SER[0], label=lab, lw=1.4)
     ax.set_xlabel("wavelength (µm)")
-    ax.set_ylabel("median NHITS of valid pixels")
-    ax.set_title("Exposure depth per channel")
+    ax.set_ylabel("NHITS of valid pixels")
+    ax.set_title("Exposures per pixel and channel (sample tiles)")
+    ax.legend()
     save(fig, out, "11_spherex_vs_ls_w1.png")
 
-    # stacked spectra of DESI objects
+    # stacked spectra of DESI objects: background (median of empty pixels of the same tile)
+    # subtracted, divided by the W1 flux of the matched LS source in the same units
     z, st, spec = X["desi_z"], X["desi_spectype"], X["desi_spec"]
-    clu = X["desi_clustering"]
-    s = spec[:, o]
-    norm = np.nanmedian(s, 1)
-    okn = norm > 0
-    fig, axs = plt.subplots(1, 2, figsize=(12, 4.2), gridspec_kw={"width_ratios": [1.3, 1]})
+    ot = np.argsort(X["tiles"])
+    tix = ot[np.searchsorted(X["tiles"][ot], X["desi_tile"])]
+    bg = sp[tix, 0, 1, :]
+    w1 = X["desi_w1"] * NMGY_MJYSR
+    good_w1 = X["desi_w1"] > 20          # W1 < 19.2 AB
+    s = ((spec - bg) / np.where(good_w1, w1, np.nan)[:, None])[:, o]
+    s[:, np.isin(o, NOISY)] = np.nan
+    fig, axs = plt.subplots(1, 2, figsize=(12.5, 4.3), gridspec_kw={"width_ratios": [1.3, 1]})
     ax = axs[0]
-    gal = (st == 0) & okn
+    gal = (st == 0) & good_w1
     zb = np.arange(0.0, 1.21, 0.05)
     img = np.full((len(zb) - 1, len(o)), np.nan)
-    nb = np.zeros(len(zb) - 1, int)
     for i in range(len(zb) - 1):
         m = gal & (z >= zb[i]) & (z < zb[i + 1])
-        nb[i] = m.sum()
         if m.sum() >= 30:
-            img[i] = np.nanmedian(s[m] / norm[m, None], 0)
-    im = ax.pcolormesh(wl[o], zb, np.log10(img), cmap=DIV, vmin=-0.4, vmax=0.4, shading="nearest", rasterized=True)
+            row = np.nanmedian(s[m], 0)
+            img[i] = row / np.nanmean(row)
+    im = ax.pcolormesh(wl[o], 0.5 * (zb[1:] + zb[:-1]), np.log10(np.clip(img, 1e-2, None)), cmap=DIV, vmin=-0.5,
+                       vmax=0.5, shading="nearest", rasterized=True)
     ax.plot(1.6 * (1 + zb), zb, color=INK, lw=1, ls="--", label="1.6 µm stellar bump × (1+z)")
     ax.set_xlim(wl[o].min(), wl[o].max())
     ax.set_ylim(0, 1.2)
     ax.set_xlabel("observed wavelength (µm)")
     ax.set_ylabel("DESI redshift")
-    ax.set_title(f"SPHEREx spectra of DESI galaxies (median, ÷ own median; {gal.sum():,} objects)")
+    ax.set_title(f"SPHEREx spectra of DESI galaxies, W1 < 19.2 ({gal.sum():,} objects)", fontsize=9)
     ax.legend(loc="lower right", fontsize=7.5)
     ax.grid(False)
-    fig.colorbar(im, ax=ax, label="log10 relative intensity")
+    fig.colorbar(im, ax=ax, label="log10 (median stack / its mean)")
     ax = axs[1]
     for j, (lo, hi) in enumerate([(0.05, 0.15), (0.3, 0.4), (0.5, 0.6), (0.7, 0.8), (0.9, 1.0)]):
         m = gal & (z >= lo) & (z < hi)
         if m.sum() >= 30:
-            ax.plot(wl[o], np.nanmedian(s[m] / norm[m, None], 0), color=SER[j], label=f"{lo} < z < {hi} ({m.sum():,})")
-    m = (st == 2) & okn
+            ax.plot(wl[o], np.nanmedian(s[m], 0), color=SER[j], label=f"{lo} < z < {hi} ({m.sum():,})")
+    m = (st == 2) & good_w1
     if m.sum() >= 30:
-        ax.plot(wl[o], np.nanmedian(s[m] / norm[m, None], 0), color=INK2, ls="--", label=f"stars ({m.sum():,})")
+        ax.plot(wl[o], np.nanmedian(s[m], 0), color=INK2, ls="--", label=f"stars ({m.sum():,})")
+    ax.axhline(0, color=INK2, lw=0.8)
     ax.set_xlabel("observed wavelength (µm)")
-    ax.set_ylabel("median relative intensity")
-    ax.set_title("Same, in redshift slices")
+    ax.set_ylabel("SPHEREx pixel − background, ÷ LS W1 flux")
+    ax.set_title("Median stacks in redshift slices (channels 14–16 masked)", fontsize=9)
     ax.legend(fontsize=7.5)
     save(fig, out, "12_spherex_desi_stacks.png")
 
