@@ -1,0 +1,67 @@
+"""python -m spherexpump.cli STAGE --version V [--nproc N] [--sids a,b,..] [--tiles a,b,..]
+
+Stages, in order: prep, randoms, sweeps, resolve, tiles, index, checks, stats.
+sweeps and tiles may run as several srun tasks (work split by SLURM_PROCID / SLURM_NTASKS);
+the others are single-task."""
+import argparse
+import os
+import time
+
+
+def _ints(s):
+    if not s:
+        return None
+    out = []
+    for part in s.split(","):
+        if "-" in part:
+            a, b = part.split("-")
+            out += list(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("stage")
+    ap.add_argument("--version", default="v1")
+    ap.add_argument("--nproc", type=int, default=64)
+    ap.add_argument("--sids", default="")
+    ap.add_argument("--tiles", default="")
+    ap.add_argument("--nrand", type=int, default=20, help="random files (debug: fewer)")
+    ap.add_argument("--what", default="layout,sweeps,desi")
+    a = ap.parse_args()
+    t0 = time.time()
+    from .parallel import log
+    log(f"stage {a.stage} version {a.version} nproc {a.nproc} pid {os.getpid()}")
+    if a.stage == "prep":
+        from . import prep
+        prep.run(a.version, a.what.split(","))
+    elif a.stage == "randoms":
+        from . import randoms
+        randoms.run(a.version, a.nproc, a.nrand)
+    elif a.stage == "sweeps":
+        from . import sweeps
+        sweeps.run(a.version, a.nproc, _ints(a.sids))
+    elif a.stage == "resolve":
+        from . import resolve
+        resolve.run(a.version)
+    elif a.stage == "tiles":
+        from . import tiles
+        tiles.run(a.version, a.nproc, _ints(a.tiles))
+    elif a.stage == "index":
+        from . import index
+        index.run(a.version, a.nproc)
+    elif a.stage == "checks":
+        from . import checks
+        checks.run(a.version, a.nproc, _ints(a.tiles))
+    elif a.stage == "stats":
+        from . import stats
+        stats.run(a.version, a.nproc, _ints(a.tiles))
+    else:
+        raise SystemExit(f"unknown stage {a.stage}")
+    log(f"stage {a.stage} finished in {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__":
+    main()
