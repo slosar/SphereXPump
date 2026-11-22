@@ -19,7 +19,7 @@ from .parallel import log, my_items, pool_imap
 _G = {}
 SUMMARY = [("tile", "i4"), ("n_src", "i8"), ("n_desi", "i8"), ("n_desi_matched", "i8"), ("n_src_north", "i8"),
            ("n_pix_occupied", "i4"), ("frac_rand", "f4"), ("frac_grz", "f4"), ("frac_grz_clean", "f4"),
-           ("max_per_pixel", "i4"), ("t_sec", "f4")]     # per-tile attributes, collected into index.h5
+           ("max_per_pixel", "i4"), ("n_dup", "i8"), ("t_sec", "f4")]     # per-tile attributes, collected into index.h5
 
 
 def _tracer_bits(clu):
@@ -46,6 +46,9 @@ def build(tile):
     o = np.argsort(k, kind="stable")
     src, key, k = src[o], key[o], k[o]
     n = len(src)
+    # the same DR11 object in two sweep files would sit in the same pixel, so this covers the sky
+    ids = np.sort((src["REGION"].astype(np.int64) << 50) | (src["BRICKID"].astype(np.int64) << 24) | src["OBJID"].astype(np.int64))
+    n_dup = int((ids[1:] == ids[:-1]).sum())
     offsets = np.zeros(C.NPIX_TILE + 1, np.uint32)
     np.cumsum(np.bincount(k, minlength=C.NPIX_TILE), out=offsets[1:])
 
@@ -78,7 +81,7 @@ def build(tile):
     row = dict(tile=tile, n_src=n, n_desi=len(desi), n_desi_matched=len(m), n_src_north=int((src["REGION"] == 0).sum()),
                n_pix_occupied=int((offsets[1:] > offsets[:-1]).sum()), frac_rand=nr.mean() / exp,
                frac_grz=cnt[5].mean() / exp, frac_grz_clean=cnt[6].mean() / exp,
-               max_per_pixel=int(np.diff(offsets).max()) if n else 0)
+               max_per_pixel=int(np.diff(offsets).max()) if n else 0, n_dup=n_dup)
     tmp = out + ".tmp"
     with h5py.File(tmp, "w") as h:
         h.attrs.update(version=version, git=_G["git"], **row)

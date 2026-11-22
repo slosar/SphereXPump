@@ -7,6 +7,7 @@ source scripts/env.sh
 V=dbg
 git -C $CODE describe --always --dirty > $PSCRATCH/spherex_ls/$V/work/git_version.txt || true
 spx randoms --version $V --nproc 64 --nrand 2
+spx resolve --version $V
 rm -rf $PSCRATCH/spherex_ls/$V/tiles
 spx tiles --version $V --nproc 32
 spx index --version $V --nproc 32

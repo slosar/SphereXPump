@@ -94,7 +94,7 @@ DESI_COLUMNS = (
 DESI_WORK_EXTRA = [("LS_SHARD", "i4"), ("LS_SHARDROW", "i4"), ("P_FILE", "i8")]
 
 # coverage counts per NSIDE-4096 cell (uint8 [NQ, 128, 128]); randoms of all 20 files
-MASKBITS_N = 17          # bits 0..16 counted separately
+MASKBITS_N = 24          # bits 0..23 counted separately (DR11 uses bits above 16)
 COV_COUNT_NAMES = (["N_RAND", "N_OBS_G", "N_OBS_R", "N_OBS_I", "N_OBS_Z", "N_OBS_GRZ", "N_GRZ_CLEAN"]
                    + [f"N_MASKBIT_{b}" for b in range(MASKBITS_N)] + ["N_MASKBIT_HIGHER"])
 # N_GRZ_CLEAN: NOBS_G,R,Z >= 1 and MASKBITS & (BRIGHT | GALAXY | CLUSTER) == 0 (bits 1, 12, 13)

@@ -30,7 +30,8 @@ def read_rows(path, cols, lo, hi):
         h = F[1]
         dt = h.get_rec_dtype()[0]
         n = h.get_nrows()
-        start = h.get_offsets()[1]
+        start = h.get_offsets()["data_start"]
+        assert dt.itemsize == h.read_header()["NAXIS1"], "record dtype does not match the row width"
     assert dt.itemsize * n <= os.path.getsize(path) - start
     mm = np.memmap(path, dtype=dt, mode="r", offset=start, shape=(n,))
     blk = np.array(mm[lo:hi])

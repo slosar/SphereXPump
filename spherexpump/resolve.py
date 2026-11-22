@@ -47,11 +47,12 @@ def run(version):
 
     diag = {"n_shards": len(info), "missing_shards": missing, "n_sweep_rows": n_file, "n_kept": n_kept,
             "n_tiles": int(len(tiles))}
-    # each brick must be in one sweep file per region
+    # bricks on the edge of a sweep box are split over two files (informational; duplicate
+    # objects are counted per tile in stage 'tiles', attribute n_dup)
     for r in C.REGIONS:
         if bricks[r]:
             b = np.concatenate(bricks[r])
-            diag[f"duplicate_bricks_{r}"] = int(len(b) - len(np.unique(b)))
+            diag[f"bricks_in_several_files_{r}"] = int(len(b) - len(np.unique(b)))
     # extinction coefficients per region and band: min and max over files of the per-file min/max
     ext = {}
     for sid, I in info.items():

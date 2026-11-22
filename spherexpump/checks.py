@@ -3,8 +3,8 @@
 1. round trip: P recomputed from RA, Dec of every stored source is the pixel it is filed under;
 2. recount: the sources of a tile counted again from the sweep FITS files (RA, Dec, region rule)
    equal the stored number, with the same (BRICKID, OBJID) set;
-3. duplicates: (REGION, BRICKID, OBJID) unique in a tile; bricks unique per region over the sweep
-   files (resolve.json); close pairs (< 1 arcsec) between north and south sources;
+3. duplicates: (REGION, BRICKID, OBJID) unique in every tile (n_dup of stage 'tiles', all tiles;
+   a duplicate object would fall in the same pixel); close pairs (< 1") between north and south;
 4. layout: Pearson correlation of the summed W1 flux per pixel with the SPHEREx channel nearest
    3.4 micron, for the layout and its transposed / flipped versions (identity must win);
 5. DESI: matched fraction per tracer, match-distance quantiles (resolve.json);
@@ -138,8 +138,12 @@ def run(version, nproc, tiles=None, n_tiles=24):
     rj = os.path.join(w, "resolve.json")
     if os.path.exists(rj):
         R = json.load(open(rj))
-        summ["duplicate_bricks"] = {k: v for k, v in R.items() if k.startswith("duplicate_bricks")}
+        summ["bricks_in_several_files"] = {k: v for k, v in R.items() if k.startswith("bricks_in_several")}
         summ["desi"] = R["desi"]
+    if P.index is not None and "n_dup" in P.index:
+        summ["duplicates_all_tiles"] = int(P.index["n_dup"].sum())
+        summ["n_tiles_total"] = int(len(P.tiles))
+        summ["n_src_total"] = int(P.index["n_src"].sum())
     out = {"summary": summ, "per_tile": rows}
     with open(os.path.join(vd, "checks.json"), "w") as f:
         json.dump(out, f, indent=1)
