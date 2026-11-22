@@ -70,8 +70,8 @@ def build(tile):
     doff = np.zeros(C.NPIX_TILE + 1, np.uint32)
     np.cumsum(np.bincount(dk, minlength=C.NPIX_TILE), out=doff[1:])
 
-    cnt = np.asarray(_G["cov_counts"][tile])[:, cov_rel]     # [NQ, 128, 128]
-    mean = np.asarray(_G["cov_means"][tile])[:, cov_rel]
+    cnt = np.ascontiguousarray(np.moveaxis(np.asarray(_G["cov_counts"][tile])[cov_rel], -1, 0))   # [NQ, 128, 128]
+    mean = np.ascontiguousarray(np.moveaxis(np.asarray(_G["cov_means"][tile])[cov_rel], -1, 0))
 
     nr = cnt[0].astype(np.float64)
     exp = _G["exp_cell"]
