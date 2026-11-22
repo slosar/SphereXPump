@@ -13,4 +13,4 @@ P1=$!
 spx randoms --version $V --nproc 96 &> logs/A_randoms_$SLURM_JOB_ID.log &
 P2=$!
 wait $P1; wait $P2
-tail -3 logs/A_prep_$SLURM_JOB_ID.log logs/A_randoms_$SLURM_JOB_ID.log
+tail -n 3 logs/A_prep_$SLURM_JOB_ID.log logs/A_randoms_$SLURM_JOB_ID.log

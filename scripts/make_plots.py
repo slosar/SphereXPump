@@ -198,7 +198,7 @@ def skymaps(S, out):
             ("n_src", None, "LS sources per tile (log10)", True),
             ("n_desi_matched", "n_pix_footprint", "DESI redshifts per 1000 footprint pixels", False),
             ("n_pix_clean", None, "fraction of the tile in clean pixels", False)]
-    fig = plt.figure(figsize=(12, 6.6))
+    fig = plt.figure(figsize=(12, 7.6))
     for i, (a, b, title, lg) in enumerate(maps):
         m = np.full(12 * 32 ** 2, hp.UNSEEN)
         v = col(a).astype(float)
@@ -216,8 +216,9 @@ def skymaps(S, out):
         vv = v[good & (col("n_pix_clean") > 0.5 * 512 ** 2)] if not lg else v[good]
         lo, hi = (np.percentile(vv, 1), np.percentile(vv, 99)) if len(vv) else (0, 1)
         hp.mollview(m, nest=True, sub=(2, 2, i + 1), title=title, cmap=SEQ, min=lo, max=hi, fig=fig.number,
-                    badcolor="#f0f0ee", bgcolor="white")
+                    badcolor="#f0f0ee", bgcolor="white", format="%.3g")
         hp.graticule(dpar=30, dmer=60, color=GRID, alpha=0.8)
+    fig.subplots_adjust(hspace=0.35)
     fig.savefig(os.path.join(out, "08_sky_maps.png"), bbox_inches="tight")
     plt.close(fig)
     print("wrote 08_sky_maps.png")
@@ -260,14 +261,17 @@ def spherex(X, out):
     ax.set_title(f"SPHEREx pixels by number of LS sources ({len(X['tiles'])} tiles)")
     ax.legend(fontsize=7.5)
     ax = axs[1]
-    ne = X["noise_empty"]
+    ne = X["noise_empty"].copy()
+    ne[:, NOISY] = np.nan
+    med = med.copy()
+    med[:, NOISY] = np.nan
     ax.plot(wl[o], np.nanmedian(ne, 0)[o], color=SER[0], label="robust σ of empty pixels (median over tiles)")
     ax.fill_between(wl[o], np.nanpercentile(ne, 16, 0)[o], np.nanpercentile(ne, 84, 0)[o], color=SER[0], alpha=0.2, lw=0)
     ax.plot(wl[o], (med[1] - med[0])[o], color=SER[1], label="median(N=1) − median(N=0)")
     ax.set_yscale("log")
     ax.set_xlabel("wavelength (µm)")
     ax.set_ylabel("MJy/sr")
-    ax.set_title("Per-pixel noise and the signal of one source")
+    ax.set_title("Per-pixel noise and the signal of one source (channels 14–16 masked)", fontsize=9)
     ax.legend(fontsize=7.5)
     save(fig, out, "10_spherex_spectra_by_count.png")
 

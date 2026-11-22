@@ -1,0 +1,45 @@
+{
+ "zall_rows": 28425963,
+ "primary_targets": 22234743,
+ "SPECTYPE": {
+  "GALAXY": 15858900,
+  "QSO": 1713651,
+  "STAR": 4662192
+ },
+ "SURVEY": {
+  "cmx": 4125,
+  "main": 20256046,
+  "special": 151550,
+  "sv1": 649510,
+  "sv2": 99943,
+  "sv3": 1073569
+ },
+ "PROGRAM": {
+  "backup": 1422314,
+  "bright": 9329721,
+  "dark": 11320653,
+  "other": 162055
+ },
+ "clustering": {
+  "LRG": {
+   "in_table": 2138627,
+   "not_in_zall_primary": 0
+  },
+  "ELG_LOPnotqso": {
+   "in_table": 2432072,
+   "not_in_zall_primary": 0
+  },
+  "QSO": {
+   "in_table": 1223391,
+   "not_in_zall_primary": 0
+  },
+  "BGS_BRIGHT": {
+   "in_table": 3957865,
+   "not_in_zall_primary": 0
+  },
+  "BGS_ANY": {
+   "in_table": 5522353,
+   "not_in_zall_primary": 0
+  }
+ }
+}
