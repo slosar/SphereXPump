@@ -99,19 +99,27 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`.
 
-**Running now (2026-11-26), production on the set `prod`, code d62f0ef:**
+**Production on the set `prod`, first three windows (2026-11-26, code d62f0ef), finished:**
 
-| job | window | runs | state |
-|---|---|---|---|
-| 62037364 | z0 = 0.5 | `z0500_lam0_s0`, `z0500_lam3_s0` | submitted 05:10 PST |
-| 62037365 | z0 = 1.1 | `z1100_lam0_s0`, `z1100_lam3_s0` | submitted 05:10 PST |
-| 62037366 | z0 = 1.5 | `z1500_lam0_s0`, `z1500_lam3_s0` | submitted 05:10 PST |
+| job | window | lam = 0: validation score | lam = 3: validation score, penalty | time |
+|---|---|---|---|---|
+| 62037364 | z0 = 0.5 | 0.8099 (train 0.8104) | 0.8039, 0.0062 | 48 min, 9.4 s per step |
+| 62037365 | z0 = 1.1 | 0.4479 (train 0.4676) | 0.2836, 0.0225, **not converged** | 52 min, 10.2 s per step |
+| 62037366 | z0 = 1.5 | 0.3379 (train 0.3536) | 0.2075, 0.0363, **not converged** | 52 min, 10.3 s per step |
 
-Each job: `scripts/nn_multi.sh` through `scripts/nn_prod_submit.sh <z0 ...>`, 16 GPU nodes (8 per run), regular queue,
-wall time 01:25, training stops by itself after 78 min (`--minutes`) and keeps the best validation step. lam3 runs:
-`--lam 3 --off` = all other production windows with |dz| >= 0.2. Logs `logs/spx_nnm-<job>_z<z0>_<run>.out`, results
-`$PSCRATCH/spherex_ls/nn/prod/runs/<ztag>_<run>/`. To do when they end: check time per step and validation curves, then
-`scripts/nn_prod_submit.sh 0.1 0.2 0.3 0.4 0.6 0.7 0.8 0.9 1.0 1.2 1.3 1.4`; back up `runs/` to
+Runs `<ztag>_lam0_s0`, `<ztag>_lam3_s0` (16 GPU nodes per job, 8 per run, 300 steps). The runs with penalty at 1.1 and
+1.5 learn slowly from a random start (validation 0.05 at step 100, still rising by 0.02 to 0.04 per 50 steps at the
+end), so their numbers say nothing about the cost of the penalty yet.
+
+**Running now (2026-11-26, code 9054509):**
+
+| job | what |
+|---|---|
+| 62041588, 62041589, 62041590 | penalised run started from the finished run without penalty (`train.py --init lam0_s0`), 120 steps, lr 1e-3: runs `z1100_lam3ft_s0`, `z1500_lam3ft_s0`, `z0500_lam3ft_s0`; `FT=120 scripts/nn_prod_submit.sh 1.1 1.5 0.5`, debug queue, 8 nodes each |
+| 62041606 | `scripts/nn_prod_eval.sh`, windows 0.5, 1.1, 1.5: band correlations and leak into all 14 other windows for `lam0_s0` and `lam3_s0` (output `runs/bandeval_<ztag>_prod.json`) |
+
+To do when they end: compare `lam3ft` with `lam3` at 0.5 (same objective reached?) and look at 1.1 and 1.5; decide how
+the penalised runs of the other twelve windows are made; then submit those windows; back up `runs/` to
 `$PROJ_DIR/SphereXPump_data/`.
 
 Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
