@@ -4,6 +4,9 @@ Updated 2026-11-26. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
+**2026-11-26: the SPHEREx cubes have disappeared from the other user's scratch; see the top of the "In flight"
+part of `NN_TODO.md`. Nothing that reads cubes can run until they are back.**
+
 ## 1. Where the code is
 
 | copy | path | note |
