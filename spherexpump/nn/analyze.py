@@ -32,7 +32,7 @@ def main():
     B = np.load(os.path.join(root, "blocks.npz"))
     T = np.load(os.path.join(root, f"target_{zt}.npz"))
     info = json.loads(str(T["info"]))
-    bvalid = np.load(os.path.join(root, "baux.npy"))[:, 1] >= 0.5
+    bvalid = N.block_valid(root)
     split, cell = B["split"], B["cell"]
     f8 = dict(dtype=torch.float64, device=dev)
     comp, t = torch.tensor(T["comp"], **f8), torch.tensor(T["t"], **f8)

@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--z0", default="0.5", help="nn stages: window centres, comma separated")
     ap.add_argument("--sigma-z", type=float, default=0.05, help="nn-target: width of the Gaussian redshift window")
     ap.add_argument("--tag", default="", help="nn-target: appended to the file name, target_<ztag><tag>.npz")
+    ap.add_argument("--base", default="", help="nn-targets: an older set whose cells keep their place in train / validation / test")
     ap.add_argument("--flag-mask", type=int, default=None, help="nn-sigma, nn-cache: FLAGS bits of the SPHEREx pipeline left out of "
                     "background and noise (a new set: 0 if not given; an existing set keeps its own, see nn/cache.py)")
     a = ap.parse_args()
@@ -69,6 +70,9 @@ def main():
     elif a.stage == "nn-target":
         from .nn import target
         target.run(a.name, a.tracer, [float(z) for z in a.z0.split(",")], a.nproc, a.sigma_z, a.tag)
+    elif a.stage == "nn-targets":
+        from .nn import target_multi
+        target_multi.run(a.name, [float(z) for z in a.z0.split(",")], a.nproc, a.base)
     elif a.stage == "nn-aux":
         from .nn import aux
         aux.run(a.name, [float(z) for z in a.z0.split(",")], a.nproc)

@@ -36,6 +36,17 @@ def code_version():
         return "unknown"
 
 
+def block_valid(root_dir, baux=None):
+    """Blocks that count in the loss and in every score: at least half of the channel-pixels have
+    data, and the block is not in an anomalous patch (bad_blocks.npy of the set, written by
+    nn-collect when the set has a patch mask; a set without that file masks nothing)."""
+    if baux is None:
+        baux = np.load(os.path.join(root_dir, "baux.npy"))
+    ok = baux[:, 1] >= 0.5
+    f = os.path.join(root_dir, "bad_blocks.npy")
+    return ok & ~np.load(f) if os.path.exists(f) else ok
+
+
 def root(name="lrg"):
     return os.path.join(C.OUT_ROOT, "nn", name)
 

@@ -168,5 +168,10 @@ def collect(name):
         baux[lo:lo + n, 1], baux[lo:lo + n, 2], baux[lo:lo + n, 3] = s["valid"], s["nhits"], s["outlier"]
         rms[lo:lo + n] = s["rms"]
     np.save(os.path.join(out, "baux.npy"), baux)
+    fmask = os.path.join(out, "bad_mask_nside64.npy")           # whole-sky list of anomalous patches (patches.py), if given
+    if os.path.exists(fmask):
+        bad = np.load(fmask)[B["b"] >> 10]
+        np.save(os.path.join(out, "bad_blocks.npy"), bad)
+        log(f"anomalous patches: {bad.sum()} blocks ({bad.mean():.4f}) will not count (N.block_valid)")
     np.save(os.path.join(out, "rms.npy"), rms)
     log(f"baux: medians {np.median(baux, 0)}, blocks with valid > 0.5: {(baux[:, 1] > 0.5).mean():.4f}, rms median {np.median(rms):.3f}")

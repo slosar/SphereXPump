@@ -199,7 +199,9 @@ def main():
     baux_all = N.standardise_baux(baux_raw)
     if not a.stars:
         baux_all[:, 0] = 0.0
-    bvalid = baux_raw[:, 1] >= 0.5
+    bvalid = N.block_valid(root_dir)[keep]
+    if a.shuffle:                                               # the data of a block came from elsewhere: both places must be good
+        bvalid = bvalid & (baux_raw[:, 1] >= 0.5) & np.where(src >= 0, bvalid[np.maximum(src, 0)], False)
     split = B["split"][keep]
 
     # this rank's share

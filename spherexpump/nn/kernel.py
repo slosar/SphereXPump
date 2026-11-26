@@ -401,7 +401,7 @@ def run(a):
     else:
         r512 = np.bincount(bb >> 4, rall, hp.nside2npix(512))[bb >> 4] / 16.0
         comp = r512 / rall[cover].mean()
-    base = (baux_valid >= 0.5) & cover & (comp > 0)
+    base = N.block_valid(root) & cover & (comp > 0)
     ngal = D.sum(1, dtype=np.float64)
     slice_ok = ngal >= a.nmin
     rbar = np.maximum(R[:, cover].mean(1, dtype=np.float64), 1e-30)
