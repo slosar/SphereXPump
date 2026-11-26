@@ -1,0 +1,24 @@
+{
+ "n_tiles": 8797,
+ "n_parts": 32,
+ "runs": {
+  "cnn": {
+   "blocks_compared": 9628430,
+   "blocks_missing": 110812,
+   "rms_training_map": 0.15836553275585175,
+   "rms_difference": 2.7999865778838284e-05,
+   "max_abs_difference": 0.001953125,
+   "corr": 0.9999999843699284,
+   "valid_frac_diff_max": 0.0
+  },
+  "cnn_flag": {
+   "blocks_compared": 9628430,
+   "blocks_missing": 110812,
+   "rms_training_map": 0.03045780397951603,
+   "rms_difference": 3.961589754908346e-06,
+   "max_abs_difference": 0.000244140625,
+   "corr": 0.999999991541133,
+   "valid_frac_diff_max": 0.0
+  }
+ }
+}

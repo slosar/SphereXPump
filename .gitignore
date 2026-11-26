@@ -3,3 +3,9 @@ __pycache__/
 logs/
 *.egg-info/
 reports/*/data/spx_sample.npz
+# large result arrays of the network report (kept on NERSC project storage, see docs/NN_STATE.md)
+reports/nn_z0500/data/bias/bias_*.npz
+reports/nn_z0500/data/gauss/kernel_z0500_*.npz
+reports/nn_z0500/data/lowres_z0500.npz
+reports/nn_z0500/data/lensing_z0500.npz
+reports/nn_z0500/data/bad_pixels.npz

@@ -1,6 +1,7 @@
 """python -m spherexpump.cli STAGE --version V [--nproc N] [--sids a,b,..] [--tiles a,b,..]
 
 Stages, in order: prep, randoms, sweeps, resolve, tiles, index, checks, stats.
+Training set (docs/NN.md): nn-target, nn-aux, nn-sigma, nn-cache, nn-collect.
 sweeps and tiles may run as several srun tasks (work split by SLURM_PROCID / SLURM_NTASKS);
 the others are single-task."""
 import argparse
@@ -30,6 +31,11 @@ def main():
     ap.add_argument("--tiles", default="")
     ap.add_argument("--nrand", type=int, default=20, help="random files (debug: fewer)")
     ap.add_argument("--what", default="layout,sweeps,desi")
+    ap.add_argument("--name", default="lrg", help="nn stages: name of the training set")
+    ap.add_argument("--tracer", default="LRG")
+    ap.add_argument("--z0", default="0.5", help="nn stages: window centres, comma separated")
+    ap.add_argument("--sigma-z", type=float, default=0.05, help="nn-target: width of the Gaussian redshift window")
+    ap.add_argument("--tag", default="", help="nn-target: appended to the file name, target_<ztag><tag>.npz")
     a = ap.parse_args()
     t0 = time.time()
     from .parallel import log
@@ -58,6 +64,18 @@ def main():
     elif a.stage == "stats":
         from . import stats
         stats.run(a.version, a.nproc, _ints(a.tiles))
+    elif a.stage == "nn-target":
+        from .nn import target
+        target.run(a.name, a.tracer, [float(z) for z in a.z0.split(",")], a.nproc, a.sigma_z, a.tag)
+    elif a.stage == "nn-aux":
+        from .nn import aux
+        aux.run(a.name, [float(z) for z in a.z0.split(",")], a.nproc)
+    elif a.stage in ("nn-sigma", "nn-cache"):
+        from .nn import cache
+        cache.run(a.name, a.nproc, _ints(a.tiles), sigma_only=(a.stage == "nn-sigma"))
+    elif a.stage == "nn-collect":
+        from .nn import cache
+        cache.collect(a.name)
     else:
         raise SystemExit(f"unknown stage {a.stage}")
     log(f"stage {a.stage} finished in {time.time() - t0:.0f} s")

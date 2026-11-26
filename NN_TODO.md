@@ -1,0 +1,208 @@
+# Network architecture tests
+
+**Status 2026-11-23: all six items were run (nine runs). Results: `reports/nn_z0500/report.md`,
+section "Architecture tests", and at the end of this file. The list below is the plan as written.**
+
+Proposed on 2026-11-23 for the local network of `spherexpump/nn/` (docs/NN.md), target DESI LRG
+z0 = 0.5. None of these has been run. Baseline: run `cnn_flag` (29,489 parameters, OUTLIER bit
+on, 300 steps), validation score 0.737, test 0.713 ± 0.023.
+
+In order of how much each is expected to teach:
+
+1. **Seeds (not architecture).** Every run so far is one seed, so the run-to-run scatter is
+   unknown. Two more seeds of the baseline (`--seed 1`, `--seed 2`) give the yardstick for all
+   the tests below.
+2. **Longer training.** The validation score was still rising at step 300 and the gap between
+   train and validation is only 0.03. A 600-step run tells whether the network is under-trained
+   or limited by capacity, which decides whether width matters at all. Needs two debug jobs or
+   the regular queue.
+3. **Pixel context before pooling.** The change expected to matter most. The block network uses
+   non-overlapping 2 x 2 convolutions (8 -> 4 -> 2 -> 1), so a source that straddles a 2 x 2
+   boundary is seen differently from one centred in it. Replacement: 3 x 3 convolutions on the
+   per-pixel features, then a sum over the 64 pixels. That is translation-equivariant and matches
+   a map that counts detected galaxies. About an hour of coding in `model.py` (`BlockNet`).
+4. **Spectral capacity.** Features per pixel 16 -> 32 (`--nfeat 32`) and the convolution widths
+   doubled (`--width 32,64,64,64`). The redshift information is in this part, and the measured
+   kernel is wider than the target, so this tests whether the kernel width is a capacity limit.
+5. **Drop the stellar density input.** The spectra-zeroed ablation suggests the block-level
+   inputs carry almost nothing. If the score does not move, removing it makes the network
+   cleaner to apply outside the training area, where the star density differs most. Needs an
+   option in `model.py` / `train.py`.
+6. **Input scaling.** The flux enters as asinh(flux / 3 sigma). A scale of 1 sigma or 10 sigma
+   changes how bright sources are compressed. Cheap; little is expected.
+
+Not worth varying: the depth of the block MLP, the convolution kernel sizes along wavelength,
+and pooling over wavelength (the last layer already sees all channels).
+
+Rules for the comparison:
+
+- All runs use the OUTLIER bit (`--outlier 1`, the default).
+- Models are compared on the validation score only. The test area is evaluated once, for the
+  model that is chosen.
+- For a model that changes the inputs, rerun the shuffled-tiles null (`--shuffle 1`).
+
+Cost: one run is 8 GPU nodes for about 25 minutes (`scripts/nn_train.sh`). Items 1 to 5 are six
+runs, about 20 GPU node-hours.
+
+## Outcome (2026-11-23)
+
+Validation scores; baseline over three seeds 0.7232 ± 0.0130 (0.7370, 0.7213, 0.7112).
+
+1. Seeds: scatter 0.013; the same seed twice agrees to 0.0003.
+2. 600 steps: validation peaks at step 249 (0.7391), then falls to 0.718. Not under-trained.
+3. 3 x 3 pixel context (`--block conv3`): 0.7381, smallest train − validation gap (0.012).
+4. Wider spectral CNN (`--nfeat 32 --width 32,64,64,64`): 0.7461, best run, +1.8 scatters;
+   the redshift kernel is not narrower. 7.6 s per step.
+5. No stellar density (`--stars 0`): 0.7356 against 0.7370. Can be dropped.
+6. Flux scale (`--fscale`): 0.7231 at 1σ, 0.7313 at 10σ. No gain.
+
+## Decision (2026-11-23, 31 further runs)
+
+Three seeds of each configuration on three targets (report, "Architecture decision on three
+targets"; `reports/nn_z0500/nn_09_configs.png`). Validation, mean over seeds:
+
+| configuration | LRG z = 0.5 | LRG z = 0.8 ± 0.06 | BGS Bright z = 0.3 |
+|---|---|---|---|
+| baseline | 0.7232 | 0.6727 | 0.8806 |
+| `--block conv3` | 0.7386 | 0.6868 | 0.8907 |
+| `--nfeat 32 --width 32,64,64,64` | 0.7415 | 0.6877 | 0.8669 (one failed seed; 0.891 without) |
+| both | **0.7550** | **0.7007** | **0.8978** |
+
+Chosen: both changes together, without the stellar density input
+(`--block conv3 --nfeat 32 --width 32,64,64,64 --stars 0`, 90,401 parameters, 7.7 s per step).
+Averaging the maps of three seeds adds 0.006 to 0.010.
+
+Still open:
+
+- Apply the mask of anomalous patches in training and evaluation. The list exists
+  (`spherexpump/nn/patches.py`, report "List of anomalous patches over the whole sky"): 267
+  NSIDE-64 pixels over the sky, 224 deg2 (0.54%); 41.9 deg2 (0.52%) of the training set. It is
+  not applied yet. The two anomalous test patches are IRC+10216 (cell 68) and Jupiter in
+  October 2025 (cell 74); cell 74 moves the z = 0.5 test score of two of the three seeds of the
+  chosen configuration (0.707, 0.745, 0.596; all 0.74 without that cell).
+- OUTLIER bit: withdrawn as an input (user, 2026-11-23: SOURCE is made from a reference
+  catalogue that includes the Legacy Surveys, and OUTLIER is only computed where SOURCE is not
+  set). `--outlier 0` is the default now. In the chosen configuration the bit is worth 0.0055
+  on validation (0.7550 against 0.7495 ± 0.0009 without). Own flags from the cube
+  (`--own 2,3,5`, the user's proposal) give 0.7458 ± 0.0065: no gain. The per-pixel chi2 inputs
+  (`--chi2 3,10,30,100`, the user's second proposal) give 0.655 ± 0.110: worse, because the
+  training is much slower with them; whether the statistic helps when fed after the
+  convolutions is not tested. Report, "Own flags from the cube".
+- The cache background and `sigma.npz` still leave out the OUTLIER pixels. Rebuild without
+  that, then redo kernel, whole-sky maps and lensing with the network without flags (the
+  existing ones were made with the bit).
+- Make the chosen configuration the default of `train.py`.
+- Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
+  two new targets.
+
+## In flight (updated 2026-11-26)
+
+Recovery notes: `docs/NN_STATE.md`.
+
+Test asked by the user on 2026-11-25: per-pixel features 32 -> 48 (`--nfeat 48`), loss up to l = 800 (`--lmax 800`),
+separately and together, on the three targets, without any flag input, three seeds each. One job = three seeds side
+by side on 24 GPU nodes (`scripts/nn_train3.sh`), regular queue, 55 min. Common options:
+`--block conv3 --width 32,64,64,64 --stars 0 --outlier 0`. Logs: `logs/spx_nn3-<job>_z<z0>_<run>_s<seed>.out`.
+
+| job | target | run names (`_s0`, `_s1`, `_s2`) | options |
+|---|---|---|---|
+| 61967328 | LRG z = 0.5 | `z0500_wc_f48` | `--nfeat 48` |
+| 61967350 | LRG z = 0.5 | `z0500_wc_l800` | `--nfeat 32 --lmax 800` |
+| 61967351 | LRG z = 0.5 | `z0500_wc_f48l800` | `--nfeat 48 --lmax 800` |
+| 61967352 | BGS Bright z = 0.3 | `z0300_wc_nobit` | `--nfeat 32` (baseline without the OUTLIER bit; the old `z0300_wc_s*` had it) |
+| 61967353 | BGS Bright z = 0.3 | `z0300_wc_f48` | `--nfeat 48` |
+| 61967354 | BGS Bright z = 0.3 | `z0300_wc_l800` | `--nfeat 32 --lmax 800` |
+| 61967355 | BGS Bright z = 0.3 | `z0300_wc_f48l800` | `--nfeat 48 --lmax 800` |
+| 61967356 | LRG z = 0.8 | `z0800_wc_nobit` | `--nfeat 32` (baseline without the bit) |
+| 61967357 | LRG z = 0.8 | `z0800_wc_f48` | `--nfeat 48` |
+
+- Baseline at z = 0.5: `z0500_wc_nobit_s*` (exists, 0.7495 ± 0.0009).
+- The lmax of the targets is 333 (z = 0.3), 526 (z = 0.5), 776 (z = 0.8). At z = 0.8 a run to 800 would be the same
+  run to within 3% in lmax, so it is not submitted; say so to the user.
+- Then: the scores of runs with different lmax are on different bands. Evaluate all runs of a target on the same
+  bands, train and validation only: `Z0=0.5 RUNS=<all twelve> LMAX=0,800 TAG=_l800 sbatch --export=ALL scripts/nn_bandeval.sh`
+  (writes `runs/bandeval_<ztag>_l800.json`). Compare on validation only; no test.
+- 2026-11-25 03:11: the three z = 0.5 jobs are COMPLETED, all nine runs 300 steps. `wc_f48` on the fiducial bands:
+  validation 0.7486, 0.7451, 0.7401 (0.7446 ± 0.0043) against 0.7495 ± 0.0009. Band evaluation of the twelve z = 0.5
+  runs submitted: job 61984952 (debug; writes `runs/bandeval_z0500_l800.json`; first run of `bandeval.py` on NERSC).
+  The six jobs for z = 0.3 and z = 0.8 are still pending.
+- Pilot 61967317 (2026-11-25, debug, 50 s): passed.
+- Band evaluation 61984952 done (z = 0.5; `reports/nn_z0500/data/f48l800/bandeval_z0500_l800.json`; it reproduces the
+  runs' own validation scores). Validation, mean ± scatter of three seeds, bands to 526 / bands to 800:
+  `wc_nobit` 0.7495 ± 0.0009 / 0.6969 ± 0.0014; `wc_f48` 0.7446 ± 0.0043 / 0.6923 ± 0.0038;
+  `wc_l800` 0.7495 ± 0.0036 / 0.6981 ± 0.0040; `wc_f48l800` 0.7505 ± 0.0067 / 0.6993 ± 0.0064. No gain at z = 0.5.
+- **2026-11-26: all nine jobs COMPLETED, 27 runs with 300 steps. Test closed.** Band evaluations 62024954 (z = 0.3, bands to
+  333 and 800) and 62024955 (z = 0.8, own bands). Difference from the fiducial on validation: 48 features −0.0015 ± 0.0010
+  (z = 0.3), −0.0049 ± 0.0025 (z = 0.5), −0.0051 ± 0.0072 (z = 0.8); l = 800 on the target's own bands −0.0040 ± 0.0046
+  (z = 0.3), 0.0000 ± 0.0021 (z = 0.5); both: +0.0041 ± 0.0023 (z = 0.3, to 333), +0.0122 ± 0.0022 (z = 0.3, to 800),
+  +0.0010 ± 0.0039 (z = 0.5, to 526). Only significant effect: z = 0.3, bands above 333. Fiducial stays. No-flag baselines:
+  0.8987 ± 0.0017 (z = 0.3), 0.6940 ± 0.0057 (z = 0.8). Report "More features and a higher ℓmax"; data `data/f48l800/`.
+  The main NERSC copy has no pending jobs any more: it can be synced from the working copy.
+- **User, 2026-11-26: the loss stays at k = 0.4 h/Mpc for every window** (already aggressive; beyond it only the non-linear
+  bias of the tracer is reproduced, not wanted). No higher lmax for the low-redshift windows, 32 features everywhere.
+
+**Off-window penalty (user, 2026-11-25: willing to give up some correlation for a cleaner window).** Code in
+`train.py` (`--off`, `--lam`). The first scan ran from a separate copy `$PROJ_DIR/SphereXPump_pen` because jobs were
+pending on the main copy; the main copy has the code since 2026-11-26 and `_pen` was deleted that day on the user's word
+(its logs are in the main copy's `logs/`).
+
+- Measured first, locally, from the saved mode sums (`data/gauss/kernel_z0500_LRG.npz`, train / validation): the
+  correlation of the `wc_nobit` maps with an LRG window of sigma 0.05 at z = 0.65, 0.70, 0.75, 0.80, 0.90, 1.00 is
+  0.17, 0.07, 0.03, 0.03, 0.03, 0.02 on train (0.18, 0.08, 0.06, 0.05, 0.02, 0.03 on validation); the target itself
+  has 0.09 at 0.65 and 0 beyond. So the leak is mostly a shoulder at 0.6 to 0.75.
+- Job 61986445 (CPU debug): off-window targets `target_z0650_w05.npz` ... `target_z1000_w05.npz` (LRG, sigma 0.05).
+  `target.json` saved before as `target_before_offwindows.json`.
+- Pilot 61986538 passed (2026-11-25): without `--off` and with `--off ... --lam 0` the scores agree step by step to
+  1e-4 (fp16); `--lam 10` takes other steps. On 60 tiles the leak values are noise (up to 0.19).
+- **Scan submitted: job 61990488** (regular, 24 nodes, from `SphereXPump_pen`): `z0500_wc_pen3_s0`, `z0500_wc_pen10_s0`,
+  `z0500_wc_pen30_s0`, seed 0, logs `logs/spx_nnm-61990488_z0.5_<run>.out` (moved to the main copy). These runs do not
+  evaluate the test area. Compare with `z0500_wc_nobit_s0`.
+- **Scan 61990488 COMPLETED (2026-11-26, 300 steps each).** Validation score: 0.7415 (lam 3), 0.7248 (lam 10), 0.6827
+  (lam 30), against 0.7487 for `wc_nobit_s0`. Leak (band-weighted correlation with the part of each window orthogonal to
+  the target) on validation, windows 0.65, 0.70, 0.75, 0.80, 0.90, 1.00: baseline 0.112, 0.083, 0.073, 0.065, 0.031, 0.020;
+  lam 3: 0.037, 0.018, 0.023, 0.020, -0.010, -0.001; lam 10 and 30 the same within 0.01 (training area: lam 3 gives 0.019,
+  0.004, 0, 0, 0.004, 0.001). Validation penalty 0.035 -> 0.0076 / 0.0067 / 0.0072. So lam 3 already reaches the floor on
+  validation; more only costs correlation. Baseline numbers in these units: `bandeval --off` (job 62026742,
+  `runs/bandeval_z0500_pen.json`; it reproduces the runs' own penalty values).
+- **Kernel of the four runs: job 62026714 done** (debug, main copy, `OUT=pen`, train and validation) -> `runs/pen/`, local
+  `reports/nn_z0500/data/pen/`. Kernel x b on validation, no penalty / lam 3 / 10 / 30: fraction at 0.4 < z < 0.6 0.752,
+  0.874, 0.875, 0.844; above 0.7: 0.106, 0.033, 0.033, 0.040. Paired, lam 3 minus none: +0.123 ± 0.017 and -0.073 ± 0.011.
+  Report section "Off-window penalty", `nn_16_penalty.png` (`scripts/make_pen_plot.py`).
+- **Second scan 62026894 COMPLETED (2026-11-26, 300 steps each)**; `bandeval --off` 62029140 and kernel 62029141 for all
+  eight runs (`runs/pen/`, `runs/bandeval_z0500_pen.json`, local `reports/nn_z0500/data/pen/`). Validation score: lam 0.3
+  0.7235, lam 1 0.7391 (seed 0); lam 3 seed 1 0.7351 against 0.7494 for `wc_nobit_s1`. Kernel fraction at 0.4 < z < 0.6:
+  0.813, 0.853; seed 1: 0.760 -> 0.866. Cost not monotonic in lam: penalised runs have 5 to 9 drops > 0.03 in validation
+  in the first 90 steps (1 to 2 without); the lam 0.3 run was set back near step 100. Report section rewritten with all
+  runs. **Nothing of the penalty test is in flight. Open: the user's choice of the weight (proposal lam 3); optional run
+  with the penalty switched on after 50 to 100 steps (needs a `--lam-start` option in `train.py`, not written); off
+  windows on the low side; check with lensing or ELG windows.**
+- Was planned as: pilot (`NPER=1 STEPS=6`, three runs: no `--off`; `--off` with `--lam 0`, must give the same scores; `--lam 10`),
+  then the scan at z = 0.5, seed 0, `--lam 3, 10, 30`, `--off z0300,z0650_w05,z0700_w05,z0750_w05,z0800_w05,z0900_w05,z1000_w05`
+  (`scripts/nn_multi.sh`, runs `z0500_wc_pen3_s0` etc.), then kernels of these runs on train and validation
+  (`OUT=pen RUNS=... SPLITS=train,val sbatch scripts/nn_kernel.sh`) against `wc_nobit_s0`.
+- Review by codex: `codex_review.md`; what is taken from it: `docs/STATUS.md`, section 6. Two runs side by side in one job, lmax 800 gives 15 bands,
+  48 features give 108,145 parameters, step time as with 32 features (60 tiles).
+
+Collected 2026-11-24: 61910669 (bias; report "Bias of the DESI tracers"), 61911191 (Gaussian-window kernel of `wc_nobit`;
+report "Redshift kernel of the no-flag network"; files in `reports/nn_z0500/data/gauss/`), 61910422 to 61910424
+(per-pixel chi2 inputs: validation 0.703, 0.732, 0.529 against 0.7495 without flags, training much slower; report
+"Own flags from the cube", `nn_14_flag_inputs.png`).
+
+## Production plan asked for on 2026-11-24 (not started)
+
+User: targets at z0 = 0.1, 0.2, ..., 1.5 with sigma_z = 0.06 (1 + z0); the windows straddle
+the DESI tracers, which have different biases; measure b(z) per tracer and smooth it; use the
+same b(z) to correct the n(z) measured after training.
+
+Done (2026-11-24, job 61910669): b(z) of BGS Bright, LRG, ELG, QSO in `spherexpump/nn/desi_bias.json`, report section
+"Bias of the DESI tracers". Open there: cause of the ELG shot noise 1 to 4% below Poisson; magnification;
+jackknife errors about 20% too large. Open, to be decided with the user:
+
+- How the tracers are combined in one target (proposal: every galaxy weighted by
+  W(z) b_T(z) / sum over tracers of b_T^2 nbar_T(z), which estimates the matter overdensity in
+  the window with the least shot noise).
+- The block set: `lrg` is the LRG footprint; BGS, ELG and QSO cover other areas. A set on the
+  union needs a new cache.
+- Rebuild of the cache without the OUTLIER bit in the background, and the bad-patch mask.
+- One network per window (15 windows x 3 seeds x 8 nodes x 40 min) or one network with 15
+  outputs.

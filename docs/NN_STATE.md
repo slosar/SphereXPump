@@ -1,0 +1,143 @@
+# State of the network work and how to recover
+
+Updated 2026-11-24. This file is the place to start after any interruption. Method:
+`docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
+state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
+
+## 1. Where the code is
+
+| copy | path | note |
+|---|---|---|
+| working copy | `/home/anze/Dropbox/work/SphereXPump` (git, branch master) | last commit `82a7226` is the v1 product. **Everything of the network work is uncommitted**: `spherexpump/nn/`, `scripts/nn_*`, `scripts/make_nn_plots.py`, `scripts/make_bias_plots.py`, `docs/NN*.md`, `NN_TODO.md`, `reports/nn_z0500/` |
+| NERSC, jobs run from here | `$PROJ_DIR/SphereXPump` = `/global/cfs/cdirs/m4895/users/anze/SphereXPump` | a copy made by rsync, no git history |
+| NERSC snapshot | `$PROJ_DIR/SphereXPump_nn1` | frozen on 2026-11-23 for the architecture runs; can go once the user says so |
+| NERSC snapshot | `$PROJ_DIR/SphereXPump_prod` | what the v1 product jobs ran from |
+
+Sync, from the working copy (never while a job is running from the NERSC copy, except for
+adding new files):
+
+    rsync -a --exclude .git --exclude __pycache__ --exclude logs spherexpump scripts docs reports NN_TODO.md README.md \
+        nersc:/global/cfs/cdirs/m4895/users/anze/SphereXPump/
+
+NERSC access: host alias `nersc` only; check the master with `ssh -O check nersc-ctrl`; if it
+is gone the user runs `ssh -fN nersc-ctrl`. Accounts: `m4895` (CPU), `m4895_g` (GPU).
+
+## 2. Environments
+
+- CPU stages (`nn-target`, `nn-aux`, `nn-sigma`, `nn-cache`, `nn-collect`, `patches`):
+  `scripts/env.sh` (`$PY`, the tomoilc environment, read-only).
+- GPU stages: `scripts/nn_env.sh` (`$PYNN` = `$PROJ_DIR/envs/spxnn/bin/python`: a venv on the
+  NERSC module `pytorch/2.8.0` with cupy, healpy, fitsio, mpi4py and almond from
+  `$PROJ_DIR/almond`; how it was made: `$PROJ_DIR/envs/spxnn_create.log`). No CAMB there.
+- Local (plots, fits that need CAMB): the user's anaconda python with camb 2.0.4, healpy,
+  astropy, matplotlib.
+
+## 3. Where the data are
+
+Everything under `$PSCRATCH` is purgeable (NERSC removes files not touched for some weeks).
+
+| what | path | size | to make it again |
+|---|---|---|---|
+| v1 product (LS + DESI on SPHEREx pixels) | `$PSCRATCH/spherex_ls/v1/` | 579 GiB | `scripts/prod_A.sh`, `prod_B.sh` (`docs/PIPELINE.md`) |
+| training set `lrg` | `$PSCRATCH/spherex_ls/nn/lrg/` | 178 GiB + runs | `sbatch scripts/nn_prep.sh` (2 CPU nodes, 4 min; finished tiles are skipped) |
+| — blocks, split, targets | `blocks.npz`, `target.json`, `target_z0300/0500/0800.npz` | small | `nn-target`; **the split depends on the random seed 1 and the LRG randoms, and is reproduced exactly by the code** |
+| — spectra cache | `spec/`, `aux/`, `stat/`, `sigma.npz`, `baux.npy`, `rms.npy`, `stars.npy` | 178 GiB | `nn-aux`, `nn-sigma`, `nn-cache`, `nn-collect` |
+| — runs | `runs/<ztag>_<run>/` (`config.json`, `history.json`, `final.json`, `model.pt`, `best_params.npy`, `map.npy`, `rows.npy`) | 6 GiB | one run: 8 GPU nodes, 23 to 40 min |
+| — whole-sky maps, lensing | `sky/` | 1.5 GiB | `sbatch scripts/nn_sky.sh` |
+| — list of anomalous patches | `patches/` | 1.2 GiB | `sbatch scripts/nn_patches.sh` (4 CPU nodes, 4 min) |
+| — tracer bias | `bias/bias_<tracer>.npz` | small | `sbatch scripts/nn_bias.sh` (1 GPU node) |
+| job logs | `$PROJ_DIR/SphereXPump/logs/` | | |
+
+**Copy on project storage (made 2026-11-24, not purged):**
+`$PROJ_DIR/SphereXPump_data/nn_lrg/` (465 MiB) holds, for all 53 runs up to that date,
+`config.json`, `final.json`, `history.json`, `model.pt`, `best_params.npy`, and from the set
+`blocks.npz`, `sigma.npz`, `target*.npz`, `target.json`, `stars.npy`, `baux.npy`, `rms.npy`,
+and the patch list (`bad_mask_nside64.npy`, `bad_patches.csv`, `bad_groups.csv`,
+`pixels.npz`, `summary.json`). With these and the spectra cache every map can be made again
+without training. To refresh it after new runs:
+
+    cd $PSCRATCH/spherex_ls/nn/lrg && rsync -a --prune-empty-dirs --include="*/" --include="model.pt" \
+      --include="best_params.npy" --include="config.json" --include="final.json" --include="history.json" \
+      --exclude="*" runs $PROJ_DIR/SphereXPump_data/nn_lrg/
+
+Local copies of all small result files are in `reports/nn_z0500/data/` (the per-run
+`history.json` / `final.json`, the analysis, kernel, lensing, patch and bias files). The
+figures of the report are made from that directory alone.
+
+Not copied anywhere else: the v1 product and the spectra cache (too large; the user has not
+decided on a copy to project storage).
+
+## 4. The chain, in order
+
+    cd $PROJ_DIR/SphereXPump
+    sbatch scripts/nn_prep.sh                                         # training set
+    TRACER=BGS_BRIGHT Z0=0.3 SIGMA=0.05 sbatch --export=ALL scripts/nn_target.sh    # one more target on the same blocks
+    # one training run of the chosen configuration (regular queue: it needs 39 min, the debug queue allows 30)
+    RUN=wc_nobit_s0 MIN=47 EXTRA="--block conv3 --nfeat 32 --width 32,64,64,64 --stars 0 --outlier 0 --seed 0" \
+        sbatch -q regular -N 8 -t 00:50:00 --export=ALL scripts/nn_train.sh
+    RUNS=... sbatch --export=ALL scripts/nn_analyze.sh                # scores with jackknife errors
+    RUNS=... sbatch --export=ALL scripts/nn_kernel.sh                 # redshift kernels from DESI slices
+    RUNS=... sbatch --export=ALL scripts/nn_sky.sh                    # whole sky + Planck lensing
+    sbatch scripts/nn_patches.sh                                      # list of anomalous patches
+    sbatch scripts/nn_bias.sh                                         # slice spectra of the DESI tracers
+
+Then locally (copy the small files from `runs/`, `sky/`, `patches/`, `bias/` into
+`reports/nn_z0500/data/` with scp):
+
+    python scripts/make_nn_plots.py reports/nn_z0500/data reports/nn_z0500
+    python -m spherexpump.nn.bias fit reports/nn_z0500/data/bias                    # writes spherexpump/nn/desi_bias.json
+    python scripts/make_bias_plots.py spherexpump/nn/desi_bias.json reports/nn_z0500 reports/nn_z0500/data/gauss/kernel_fit_z0500.npz
+    python scripts/make_arch_plot.py reports/nn_z0500                               # nn_15_architecture.png
+
+Run names: `<ztag>_<run>`, e.g. `z0500_wc_nobit_s1`. `wc` = wide + 3 x 3 (the chosen
+configuration); `_nobit` without the OUTLIER bit; `_own` with own per-channel flags; `_chi2`
+with the per-pixel chi2 inputs; `_s<seed>`. Runs made before 2026-11-23 afternoon fed the
+OUTLIER bit unless named `cnn` or `shuffle` (`config.json` of the run says: `outlier`).
+
+## 5. Jobs in flight
+
+See the end of `NN_TODO.md` ("In flight"), which is updated whenever something is submitted
+or collected. `squeue --me` and `sacct -u $USER -S <date> -X` on NERSC show the truth.
+
+Queue notes (seen on 2026-11-24): the GPU partition was full, a 1-node debug job waited about
+two hours and 8-node regular jobs longer. Slurm shows a maintenance reservation over all nodes
+from 2026-12-16 06:00 to 2026-12-23 06:00 (Pacific time): nothing runs then, and scratch files
+keep ageing towards the purge.
+
+## 6. Things that went wrong before (so they need not again)
+
+- **Inline python through ssh breaks on quoting.** Write the script locally, `scp` it to
+  `$PSCRATCH`, run it with `bash -l`, delete it.
+- **Scripts run outside the repository need `PYTHONPATH=$PROJ_DIR/SphereXPump`.**
+- **The chosen configuration does not fit the debug queue**: 300 steps take 39 min on 8 nodes
+  (7.7 s per step). Use `-q regular -t 00:50:00` and `MIN=47`.
+- **Seed scatter.** One seed is not enough to compare two models: the baseline scatters by
+  0.013 on validation, the chosen configuration by 0.003. Always three seeds.
+- **Models are compared on validation only.** The test area is looked at once, for the model
+  that is chosen (user's rule).
+- **Test scores of single seeds are unstable** because of two patches (IRC+10216, Jupiter);
+  the mask of `patches.py` is not applied yet.
+- **Redshift windows compared with theory must be smooth (Gaussian), not top-hat** (user,
+  2026-11-24). For top-hat slices CAMB's source-window spectra depend on how the table is
+  padded and disagree with a Limber integral by up to 1.6 at l = 1000; for Gaussian windows
+  CAMB and Limber agree to 0.3% at l >= 150 (details in `docs/NN.md`, bias section).
+  `kernel.py` uses Gaussian windows too since 2026-11-24 (sigma 0.01); kernel files in
+  `runs/` and `runs/variants/` from before that hold top-hat slices and are still read. With
+  overlapping windows the shot noise of every pair of windows must be subtracted, not only
+  the diagonal.
+- **The shot noise of the DESI tracers is not exactly Poisson** (ELG 1 to 4% below) and LRG have
+  extra white power: auto-spectra are fitted with a free white term (`bias.py`, `shot`).
+  Without it b moves by 3 to 8% and depends on the range of k.
+- **Inputs that are constant along wavelength and large slow the training.** The per-pixel chi2
+  inputs (`--chi2`) left all three seeds unconverged at step 300 (validation 0.53 to 0.73
+  against 0.75). A lower score from a new input can be an optimisation effect: compare the
+  train scores and the curves (`nn_14_flag_inputs.png`) before concluding anything.
+- **CAMB's galaxy counts follow cold dark matter + baryons**, `get_matter_power_interpolator`
+  gives total matter by default: 0.9% in power.
+- **Completeness from randoms per NSIDE-2048 pixel is noisy.** Sums of c^2 must have the
+  Poisson term of the randoms removed (`bias.py`) or use the NSIDE-512 average (`target.py`).
+- **The OUTLIER bit is not a clean input** (it shows the SOURCE mask, which is made from
+  external catalogues including the Legacy Surveys). `--outlier 0` is the default. The cache
+  background still leaves out the OUTLIER pixels.
+- **`ModuleNotFoundError: spherexpump`** in a script under `scripts/`: it needs the
+  `sys.path.insert` line at the top (see `scripts/nn_patch_identify.py`).

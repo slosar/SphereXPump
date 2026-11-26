@@ -5,6 +5,7 @@ pixels (HEALPix NSIDE 16384, 12.9"), one file per SPHEREx HiPS tile, for trainin
 on the SPHEREx spectral cube (labels: galaxy density per redshift bin and stars).
 
 Origin and plan: `docs/HANDOFF.md` (brief written from the parent project `SourceLessPhotoZ`).
+Where things stand, what was tested and what comes next: `docs/STATUS.md`.
 
 ## The product
 
@@ -29,6 +30,17 @@ with P.tile(6000) as t:
     src = t.pixel(200, 300)   # the sources of one pixel, all columns
     desi = t.desi()           # DESI redshifts of the tile
 ```
+
+## Local network on the SPHEREx cube
+
+`spherexpump/nn/`: a per-pixel CNN along wavelength and a small network per 8 x 8 pixel block
+give an NSIDE-2048 map; the weights are trained so that its a_lm correlate with those of a
+DESI map in a redshift window (almond transform, exact gradient with the data in GPU memory).
+Method and data format: `docs/NN.md`. First result (DESI LRG, z0 = 0.5):
+`reports/nn_z0500/report.md`, with the redshift kernel of the map from fine DESI slices
+(`kernel.py`) and its cross-correlation with Planck lensing over the whole sky (`sky.py`,
+`lensing.py`; full-sky maps in `nn/lrg/sky/`). Training set: `/pscratch/sd/a/anze/spherex_ls/nn/lrg/` (180 GiB,
+scratch).
 
 ## Running it
 
