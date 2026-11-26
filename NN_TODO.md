@@ -111,16 +111,36 @@ Runs `<ztag>_lam0_s0`, `<ztag>_lam3_s0` (16 GPU nodes per job, 8 per run, 300 st
 1.5 learn slowly from a random start (validation 0.05 at step 100, still rising by 0.02 to 0.04 per 50 steps at the
 end), so their numbers say nothing about the cost of the penalty yet.
 
-**Running now (2026-11-26, code 9054509):**
+**Penalised run started from the run without penalty (`train.py --init lam0_s0`, 120 steps, lr 1e-3; jobs 62041588-90,
+debug queue, 8 nodes, 18 to 21 min), validation, penalty over the windows in the loss:**
+
+| window | lam 0: score | lam 3 from random start: score, penalty | lam 3 continued (`lam3ft_s0`): score, penalty |
+|---|---|---|---|
+| 0.5 | 0.8099 | 0.8039, 0.0062 | 0.8055, 0.0058 |
+| 1.1 | 0.4479 | 0.2836, 0.0225 | 0.3961, 0.0186 |
+| 1.5 | 0.3379 | 0.2075, 0.0363 | 0.2938, 0.0335 |
+
+Better score and lower penalty at every window, so **the production run with penalty is the continued one**
+(`<ztag>_lam3ft_s0`); the `lam3_s0` runs of these three windows stay only as the record of this test. Leak of the run
+without penalty into all other windows (job 62041606, `runs/bandeval_<ztag>_prod.json`), validation: at 1.1 it is 0.154,
+0.230, 0.209 into 0.8, 0.9, 1.0 and 0.090, 0.112 into 1.4, 1.5; at 1.5 it is 0.083 to 0.173 into 1.0 to 1.4; at 0.5 at
+most 0.086 (into 0.7).
+
+**Running now (2026-11-26, code 7d8b7c0):**
 
 | job | what |
 |---|---|
-| 62041588, 62041589, 62041590 | penalised run started from the finished run without penalty (`train.py --init lam0_s0`), 120 steps, lr 1e-3: runs `z1100_lam3ft_s0`, `z1500_lam3ft_s0`, `z0500_lam3ft_s0`; `FT=120 scripts/nn_prod_submit.sh 1.1 1.5 0.5`, debug queue, 8 nodes each |
-| 62041606 | `scripts/nn_prod_eval.sh`, windows 0.5, 1.1, 1.5: band correlations and leak into all 14 other windows for `lam0_s0` and `lam3_s0` (output `runs/bandeval_<ztag>_prod.json`) |
+| 62043826 | `scripts/nn_prod.sh`, windows 0.1 0.2 0.3 |
+| 62043827 | `scripts/nn_prod.sh`, windows 0.4 0.6 0.7 |
+| 62043828 | `scripts/nn_prod.sh`, windows 0.8 0.9 1.0 |
+| 62043829 | `scripts/nn_prod.sh`, windows 1.2 1.3 1.4 |
+| 62043836 | `scripts/nn_prod_eval.sh`, windows 0.5 1.1 1.5, runs `lam0_s0,lam3_s0,lam3ft_s0` |
 
-To do when they end: compare `lam3ft` with `lam3` at 0.5 (same objective reached?) and look at 1.1 and 1.5; decide how
-the penalised runs of the other twelve windows are made; then submit those windows; back up `runs/` to
-`$PROJ_DIR/SphereXPump_data/`.
+`nn_prod.sh`: 24 GPU nodes, 8 per window, regular queue, wall time 01:35; per window `lam0_s0` (300 steps, at most 56
+min) and then `lam3ft_s0` (120 steps, at most 24 min). Logs `logs/spx_nnp-<job>_z<z0>_<run>.out`. If a job dies after
+the first run of a window: `SKIP0=1 WINDOWS="<z0>" sbatch -N 8 -t 00:30:00 -q debug --export=ALL scripts/nn_prod.sh`.
+To do when they end: `WINDOWS="..." RUNS=lam0_s0,lam3ft_s0 sbatch --export=ALL scripts/nn_prod_eval.sh` for the twelve
+windows, kernels, table of lam 0 against lam 3 per window, report; back up `runs/` to `$PROJ_DIR/SphereXPump_data/`.
 
 Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
 3.6 min) made the spectra cache of `prod`: 4,314 tiles, 258 GB, `sigma.npz` (0.978 of the `lrg` values in the median),
