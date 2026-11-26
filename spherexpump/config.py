@@ -17,7 +17,10 @@ ZALL = f"{CFS}/desi/public/dr1/spectro/redux/iron/zcatalog/v1/zall-pix-iron.fits
 LSS_DIR = f"{CFS}/desi/public/dr1/survey/catalogs/dr1/LSS/iron/LSScats/v1.5"
 # clustering catalogues whose membership is recorded (bit i of CLUSTERING / DESI_FLAG >> 2)
 TRACERS = ["LRG", "ELG_LOPnotqso", "QSO", "BGS_BRIGHT", "BGS_ANY"]
-SPHEREX_ROOT = "/pscratch/sd/j/jeanchdj/spherex/dr1/hips5_cube/hips_20261026/Norder5"
+# SPHEREx cubes (12,288 tiles of 321 MB). Until 2026-11-25 they were read from
+# /pscratch/sd/j/jeanchdj/spherex/dr1/...; that copy is gone. The files here give the same cache
+# (four tiles of the set lrg compared bit by bit, 2026-11-26).
+SPHEREX_ROOT = os.environ.get("SPHEREX_ROOT", f"{CFS}/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5")
 
 OUT_ROOT = os.path.join(PSCRATCH, "spherex_ls")
 

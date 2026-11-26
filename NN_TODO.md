@@ -141,21 +141,23 @@ by side on 24 GPU nodes (`scripts/nn_train3.sh`), regular queue, 55 min. Common 
 - **User, 2026-11-26: the loss stays at k = 0.4 h/Mpc for every window** (already aggressive; beyond it only the non-linear
   bias of the tracer is reproduced, not wanted). No higher lmax for the low-redshift windows, 32 features everywhere.
 
-**BLOCKED, 2026-11-26 03:40 PST: the SPHEREx cubes are gone from `/pscratch/sd/j/jeanchdj/spherex/dr1/hips5_cube/hips_20261026/Norder5`.**
-The directory `/pscratch/sd/j/jeanchdj/spherex` was changed by its owner on 2026-11-25 21:51; it can be entered but not
-listed, and `dr1` no longer exists under it. Not found under other likely names nor on project storage. Everything
-that reads cubes is blocked: `nn-sigma` / `nn-cache` for a new set (job 62035889 failed there), `sky.py apply`,
-`patches.py`. Not affected: the `lrg` set (its spectra cache, 193 GB, is on our own scratch) and everything that works
-from it. Needs the user: the new path, or the owner. When the cubes are back: copy the tiles of the set to our own
-scratch first, then `NAME=prod TARGET=0 FLAG_MASK=0 BADMASK=$PSCRATCH/spherex_ls/nn/lrg/patches/bad_mask_nside64.npy
-sbatch --export=ALL scripts/nn_prep.sh`, then `PILOT=1 scripts/nn_prod_submit.sh 0.5`, then
-`scripts/nn_prod_submit.sh 0.5 1.1 1.5`, then the other twelve windows.
+**Cubes: new location, 2026-11-26.** The copy on the other user's scratch
+(`/pscratch/sd/j/jeanchdj/spherex/dr1/...`) disappeared on 2026-11-25 21:51 and job 62035889 (`nn_prep.sh` for `prod`)
+failed on it. The user pointed to `/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`
+(project storage of `cosmo`, not purged, world-readable): 12,288 files of 320,909,760 bytes, same layout. Check: four
+tiles of the set `lrg` (0, 2579, 5642, 12287) recomputed from there give spectra and aux arrays identical to the
+cached ones, bit by bit. `config.SPHEREX_ROOT` now points there (environment variable `SPHEREX_ROOT` overrides);
+no copy to our own scratch is needed.
+
+Order of work for production: `NAME=prod TARGET=0 FLAG_MASK=0 BADMASK=$PSCRATCH/spherex_ls/nn/lrg/patches/bad_mask_nside64.npy
+sbatch --export=ALL scripts/nn_prep.sh` (a re-run skips finished tiles), then `PILOT=1 scripts/nn_prod_submit.sh 0.5`,
+then `scripts/nn_prod_submit.sh 0.5 1.1 1.5`, then the other twelve windows.
 
 **Production set `prod` (2026-11-26):** job 62035652 (`scripts/nn_targets.sh`, 13 min) made `blocks.npz` (13,838,086 blocks,
 11,342 deg2, 4,314 tiles; 299 cells keep their split from `lrg`, 25 new), `target_z0100.npz` ... `target_z1500.npz`,
 `target_kernels.npz`, `target.json` (local copies of the two small files: `reports/nn_prod/data/`). Windows 0.4 and 0.5
 use only the 6,716 deg2 with all four tracers (coverage cut QMIN = 0.9 in `target_multi.py`; BGS-only sky covers 0.88 of
-the 0.4 window, sky without BGS 0.87 of the 0.5 window). No spectra cache yet (see above).
+the 0.4 window, sky without BGS 0.87 of the 0.5 window). Spectra cache: see the job list below.
 
 **Decisions of the user, 2026-11-26 (production):** every window is trained twice, lam = 0 and lam = 3, compared at the
 end; one network per window; tracers combined with the weight W(z) b_T / sum_T b_T^2 nbar_T; block set = union of the

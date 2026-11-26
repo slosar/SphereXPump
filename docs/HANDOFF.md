@@ -54,9 +54,10 @@ together with the SPHEREx cube of that tile.
 
 ## 3. Inputs (verified unless noted)
 
-**SPHEREx full-resolution cube** (HiPS, order 5). Another user's scratch; it may be purged.
+**SPHEREx full-resolution cube** (HiPS, order 5). Project storage of `cosmo` since 2026-11-26; the v1 product was
+made from a copy on another user's scratch (`/pscratch/sd/j/jeanchdj/spherex/dr1/...`) that no longer exists.
 
-- Root `/pscratch/sd/j/jeanchdj/spherex/dr1/hips5_cube/hips_20261026/Norder5`.
+- Root `/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`.
 - Tile i: `Dir{(i // 10000) * 10000}/Npix{i}_cube.fits`, i = 0..12287: tile i is the NESTED
   HEALPix pixel i of NSIDE 32. All 12,288 files exist; 321 MB each.
 - HDUs: `IMAGE` [102, 512, 512] float32, MJy/sr, NaN where there is no data; `NHITS` [102, 512,

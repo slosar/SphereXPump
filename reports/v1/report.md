@@ -115,5 +115,6 @@ On 24 tiles (12 random, 12 spread over at least three sweep files):
   data, and some values combine bits.
 - Intermediate files in `v1/work/` (shards 578 GiB) are not needed by the reader. Only
   `work/layout.npz` is used, and only before `index.h5` exists.
-- The SPHEREx cubes are read from another user's scratch
-  (`/pscratch/sd/j/jeanchdj/...`), which can be purged.
+- The SPHEREx cubes were read from another user's scratch
+  (`/pscratch/sd/j/jeanchdj/...`). That copy disappeared on 2026-11-25; the same files are now on
+  project storage, `/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`.
