@@ -99,6 +99,11 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`.
 
+**Running now (2026-11-26):** job 62037181, `scripts/nn_prep.sh` for the set `prod` (`TARGET=0 FLAG_MASK=0`, bad-patch
+mask of `lrg`), CPU debug, 2 nodes, 30 min, code e291c16. Log `logs/spx_nnprep-62037181.out`. Makes `sigma.npz`,
+`spec/`, `aux/`, `stat/` (4,314 tiles), `baux.npy`, `bad_blocks.npy`. If it runs out of time: submit the same command
+again, finished tiles are skipped. Next: the pilot (`PILOT=1 scripts/nn_prod_submit.sh 0.5`).
+
 Test asked by the user on 2026-11-25: per-pixel features 32 -> 48 (`--nfeat 48`), loss up to l = 800 (`--lmax 800`),
 separately and together, on the three targets, without any flag input, three seeds each. One job = three seeds side
 by side on 24 GPU nodes (`scripts/nn_train3.sh`), regular queue, 55 min. Common options:

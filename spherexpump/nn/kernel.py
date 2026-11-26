@@ -431,8 +431,10 @@ def run(a):
             _, src = N.shuffle_source(bb & 4095, B["tile_nb"], seed)
             ok = (src >= 0) & (baux_valid[np.maximum(src, 0)] >= 0.5)
         maps[r] = (m, ok)
-    pz = np.load(os.path.join(root, f"photoz_{zt}.npy"))
-    maps["photoz_z21"], maps["photoz_z22"] = (pz[:, 0].astype(np.float64), None), (pz[:, 1].astype(np.float64), None)
+    fpz = os.path.join(root, f"photoz_{zt}.npy")              # reference map; not every window of a set has one
+    if os.path.exists(fpz):
+        pz = np.load(fpz)
+        maps["photoz_z21"], maps["photoz_z22"] = (pz[:, 0].astype(np.float64), None), (pz[:, 1].astype(np.float64), None)
     for r, (m, ok) in maps.items():
         if ok is None:
             names.append(r)
