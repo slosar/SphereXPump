@@ -99,10 +99,26 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`.
 
-**Running now (2026-11-26):** job 62037181, `scripts/nn_prep.sh` for the set `prod` (`TARGET=0 FLAG_MASK=0`, bad-patch
-mask of `lrg`), CPU debug, 2 nodes, 30 min, code e291c16. Log `logs/spx_nnprep-62037181.out`. Makes `sigma.npz`,
-`spec/`, `aux/`, `stat/` (4,314 tiles), `baux.npy`, `bad_blocks.npy`. If it runs out of time: submit the same command
-again, finished tiles are skipped. Next: the pilot (`PILOT=1 scripts/nn_prod_submit.sh 0.5`).
+**Running now (2026-11-26), production on the set `prod`, code d62f0ef:**
+
+| job | window | runs | state |
+|---|---|---|---|
+| 62037364 | z0 = 0.5 | `z0500_lam0_s0`, `z0500_lam3_s0` | submitted 05:10 PST |
+| 62037365 | z0 = 1.1 | `z1100_lam0_s0`, `z1100_lam3_s0` | submitted 05:10 PST |
+| 62037366 | z0 = 1.5 | `z1500_lam0_s0`, `z1500_lam3_s0` | submitted 05:10 PST |
+
+Each job: `scripts/nn_multi.sh` through `scripts/nn_prod_submit.sh <z0 ...>`, 16 GPU nodes (8 per run), regular queue,
+wall time 01:25, training stops by itself after 78 min (`--minutes`) and keeps the best validation step. lam3 runs:
+`--lam 3 --off` = all other production windows with |dz| >= 0.2. Logs `logs/spx_nnm-<job>_z<z0>_<run>.out`, results
+`$PSCRATCH/spherex_ls/nn/prod/runs/<ztag>_<run>/`. To do when they end: check time per step and validation curves, then
+`scripts/nn_prod_submit.sh 0.1 0.2 0.3 0.4 0.6 0.7 0.8 0.9 1.0 1.2 1.3 1.4`; back up `runs/` to
+`$PROJ_DIR/SphereXPump_data/`.
+
+Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
+3.6 min) made the spectra cache of `prod`: 4,314 tiles, 258 GB, `sigma.npz` (0.978 of the `lrg` values in the median),
+`baux.npy`, `bad_blocks.npy` (72,568 blocks, 0.52%). Blocks that count per window (train / val / test, million):
+0.5: 5.87 / 0.85 / 1.43; 1.1: 7.64 / 1.09 / 2.13; 1.5: 7.61 / 1.08 / 2.12. Pilot 62037318 (6 steps, 60 tiles, both runs)
+ran through; its 60 tiles hold no validation blocks, so it says nothing about validation.
 
 Test asked by the user on 2026-11-25: per-pixel features 32 -> 48 (`--nfeat 48`), loss up to l = 800 (`--lmax 800`),
 separately and together, on the three targets, without any flag input, three seeds each. One job = three seeds side
