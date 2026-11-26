@@ -1,5 +1,7 @@
 #!/bin/bash
-# Production: for every window of the set two runs side by side in one job of 16 GPU nodes, the fiducial
+# First form of the production jobs, used for the windows 0.5, 1.1, 1.5 and for the fine-tuning test; the production
+# runs are now made by scripts/nn_prod.sh (no penalty, then the penalised continuation).
+# For every window of the set two runs side by side in one job of 16 GPU nodes, the fiducial
 # network without penalty (run <ztag>_lam0_s<seed>) and with the off-window penalty (<ztag>_lam<LAM>_s<seed>).
 # The off windows of a window are the other windows of the set at least DZMIN away in redshift.
 #   scripts/nn_prod_submit.sh 0.5 1.1 1.5            # from the checkout; default: all fifteen windows
