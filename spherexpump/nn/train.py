@@ -159,6 +159,7 @@ def parser():
                     "per threshold")
     ap.add_argument("--off", default="", help="off-target windows, e.g. z0650_w05,z0700_w05 (files target_<name>.npz of the set): the loss gets lam x the sum over these windows of the weighted band mean of the squared correlation of the map with the part of the window that is not along the target")
     ap.add_argument("--lam", type=float, default=0.0, help="weight of the off-target penalty; the kept step is the one with the best validation score - lam x penalty")
+    ap.add_argument("--init", default="", help="start from the kept parameters (best_params.npy) of this run of the same set and window, e.g. the run without penalty before a run with it")
     ap.add_argument("--test", type=int, default=0, help="1: evaluate, print and store the test area at the end. Off by default: the test area is looked at once, for the model that is chosen")
     return ap
 
@@ -334,6 +335,12 @@ def main():
             f"lmax {info['lmax']}, {R.cor.nb} bands, blocks train/val/test {R.nmask}")
         hist, best, m_all = [], (-np.inf, None, -1), np.empty(nb_all, np.float32)
         g_all = np.empty(nb_all, np.float32)
+        if a.init:                                            # the other ranks get the parameters at step 0
+            v = np.load(os.path.join(root_dir, "runs", f"{N.ztag(a.z0)}_{a.init}", "best_params.npy"))
+            if len(v) != npar:
+                raise SystemExit(f"--init {a.init}: {len(v)} parameters, this network has {npar}")
+            set_flat(v)
+            say(f"parameters of run {a.init} as the starting point")
     else:
         R = m_all = g_all = None
     g_loc, gsum, flat = np.empty(nb, np.float32), np.zeros(npar), np.empty(npar)
