@@ -1,6 +1,6 @@
 # State of the network work and how to recover
 
-Updated 2026-11-24. This file is the place to start after any interruption. Method:
+Updated 2026-11-26. This file is the place to start after any interruption. Method:
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
@@ -8,16 +8,23 @@ state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
 | copy | path | note |
 |---|---|---|
-| working copy | `/home/anze/Dropbox/work/SphereXPump` (git, branch master) | last commit `82a7226` is the v1 product. **Everything of the network work is uncommitted**: `spherexpump/nn/`, `scripts/nn_*`, `scripts/make_nn_plots.py`, `scripts/make_bias_plots.py`, `docs/NN*.md`, `NN_TODO.md`, `reports/nn_z0500/` |
-| NERSC, jobs run from here | `$PROJ_DIR/SphereXPump` = `/global/cfs/cdirs/m4895/users/anze/SphereXPump` | a copy made by rsync, no git history |
+| working copy | `/home/anze/Dropbox/work/SphereXPump` (git, branch `main`) | remotes: `origin` = `git@github.com:slosar/SphereXPump.git` (private), `nersc` = the bare repository below |
+| NERSC, bare repository | `$PROJ_DIR/SphereXPump.git` | receives `git push nersc main` from the working copy (through the ssh master; NERSC needs no GitHub login) |
+| NERSC, jobs run from here | `$PROJ_DIR/SphereXPump` = `/global/cfs/cdirs/m4895/users/anze/SphereXPump` | a git checkout of the bare repository; `logs/` and the large result arrays in it are untracked |
 | NERSC snapshot | `$PROJ_DIR/SphereXPump_nn1` | frozen on 2026-11-23 for the architecture runs; can go once the user says so |
 | NERSC snapshot | `$PROJ_DIR/SphereXPump_prod` | what the v1 product jobs ran from |
 
-Sync, from the working copy (never while a job is running from the NERSC copy, except for
-adding new files):
+To bring code to NERSC: commit, then
 
-    rsync -a --exclude .git --exclude __pycache__ --exclude logs spherexpump scripts docs reports NN_TODO.md README.md \
-        nersc:/global/cfs/cdirs/m4895/users/anze/SphereXPump/
+    git push origin main && git push nersc main
+    ssh nersc 'cd $PROJ_DIR/SphereXPump && git pull --ff-only && git status --short | head'
+
+Not while a job is running from the checkout, unless the commit only adds files. Do not rsync code into the
+checkout: a run stores the commit it ran from (`code` in `config.json`), and `+changes` there means the code is not
+the commit. After a pull, `sbatch scripts/nn_selftest.sh`.
+
+The result arrays over 5 MB of `reports/nn_z0500/data/` are not in git (`.gitignore`); copies:
+`$PROJ_DIR/SphereXPump_data/nn_lrg/report_data/` and the working copy.
 
 NERSC access: host alias `nersc` only; check the master with `ssh -O check nersc-ctrl`; if it
 is gone the user runs `ssh -fN nersc-ctrl`. Accounts: `m4895` (CPU), `m4895_g` (GPU).

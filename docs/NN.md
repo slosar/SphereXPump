@@ -46,7 +46,11 @@ Built by `scripts/nn_prep.sh` (2 CPU nodes, 4 min). Stages of `spherexpump.cli`:
   meant to use SPHEREx measurements only (next section); `--outlier 1` feeds the stored bit
   and exists for comparison. The default is `--outlier 0` since 2026-11-23; every run of the
   report made before that date fed the bit unless its name says otherwise (`cnn`, `shuffle`).
-  The background and `sigma.npz` still leave out the OUTLIER pixels; that use is open.
+  In the set `lrg` the background and `sigma.npz` leave out the OUTLIER / OVERFLOW pixels. Since 2026-11-26 this is a
+  parameter of a set: `cache.json` in the set directory holds the mask of FLAGS bits that is left out of background and
+  noise and marked in bit 6 (`flag_mask`; `nn-sigma` / `nn-cache --flag-mask`). A new set uses 0, no pipeline flag at
+  all; `lrg` was made before and is recorded as 524290 (bits 19 and 1). A set keeps its mask: asking for another one is
+  an error, so that files of a set are never mixed. `sky.py` and `patches.py` read the mask of the set they work on.
 - Channels 14-16 (He I airglow) and 50-51 (blank) are masked inside the model.
 
 ## The SPHEREx SOURCE and OUTLIER flags
@@ -194,6 +198,12 @@ backward is `synthesis_device` (with the factor 1/2 for m > 0), zero-copy throug
 
 ## Training (`train.py`)
 
+Since 2026-11-26 a run without options is the fiducial network: `--block conv3 --nfeat 32 --width 32,64,64,64
+--stars 0 --outlier 0 --amp fp16 --conv2d 1`. The baseline of the first report needs its options spelled out:
+`--block tree --nfeat 16 --width 16,32,32,32 --stars 1 --outlier 1`. Every run writes its options and the commit of
+the code (`code`; `+changes` if the checkout was modified) to `config.json`.
+
+
 One MPI rank per GPU. Each rank holds a contiguous share of the tiles in GPU memory. The loss
 is global, but the map is linear in the block outputs, so the exact gradient needs one chunk of
 blocks in memory at a time:
@@ -267,7 +277,8 @@ made the two tracers disagree by 20% in the overlap; without them 6 ± 3%).
 
 `scripts/nn_sky.sh` (8 GPU nodes, 10 min) applies trained networks to every SPHEREx tile with
 pixels inside the Planck PR4 lensing mask and measures the cross-spectra with the lensing map,
-as in `tomoilc/apply.py` of SourceLessPhotoZ.
+as in `tomoilc/apply.py` of SourceLessPhotoZ. The part files of `apply` are named after the list of runs (or `--tag`),
+`sky/part_<ztag>_<tag>_<rank>_of_<ranks>.npz`; `collect` refuses an incomplete or mixed set of parts.
 
 - `sky prep`: PR4 `klm` rotated to equatorial (l <= 1024), the mask sampled at the rotated
   pixel centres and cut at 0.9, the tiles with any pixel inside, and a Gaia DR3 star map
@@ -442,10 +453,15 @@ fitted models, residuals), `nn_13_kernel_bias.png` (kernels of a map times b(z))
 
 ## Running it
 
+Tests: `python -m pytest` locally (CPU, no data needed), `sbatch scripts/nn_selftest.sh` on NERSC (the same plus the
+GPU check of the almond transform, `python -m spherexpump.nn.test_sht`).
+
 ```bash
 cd $PROJ_DIR/SphereXPump
+sbatch scripts/nn_selftest.sh                               # tests: 1 GPU, 2 min
 sbatch scripts/nn_prep.sh                                   # training set: 2 CPU nodes, 4 min
-RUN=cnn KIND=cnn STEPS=300 MIN=25 sbatch -N 8 --export=ALL scripts/nn_train.sh        # 8 GPU nodes, 23 min
+RUN=fid sbatch --export=ALL scripts/nn_train3.sh            # three seeds of the fiducial: 24 GPU nodes, 38 min
+RUN=cnn KIND=cnn STEPS=300 MIN=25 sbatch -N 8 --export=ALL scripts/nn_train.sh        # one run: 8 GPU nodes
 RUN=shuffle KIND=cnn EXTRA="--shuffle 1" sbatch -N 8 --export=ALL scripts/nn_train.sh   # null test
 RUNS=cnn,shuffle,linear sbatch --export=ALL scripts/nn_analyze.sh                     # 1 GPU, 1 min
 sbatch scripts/nn_kernel.sh                                 # redshift kernels: 2 GPUs, 4 min

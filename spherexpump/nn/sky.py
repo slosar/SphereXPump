@@ -13,10 +13,13 @@ prep     sky/kappa_alm.npy   Planck PR4 lensing a_lm rotated to equatorial, l <=
 apply    every block (NSIDE-2048 pixel) of every such tile through the same preparation as
          nn-cache (background, noise scaling) and through the networks; nothing is cached.
          Blocks of the training set get the stellar density they were trained with.
+         One file per rank, sky/part_<ztag>_<tag>_<rank>_of_<ranks>.npz; <tag> is --tag or, without
+         it, made from the list of runs, so parts of another list of runs are never taken over.
 collect  sky/map_<ztag>_<run>.npy, sky/valid.npy, sky/nhits.npy: full-sky NESTED NSIDE-2048
          arrays (NaN where not computed), and the comparison with the maps of the training."""
 import argparse
 import glob
+import hashlib
 import json
 import os
 
@@ -33,6 +36,10 @@ _G = {}
 
 def sky_dir(name):
     return os.path.join(N.root(name), "sky")
+
+
+def part_tag(runs, tag=""):
+    return tag or hashlib.sha1(",".join(runs).encode()).hexdigest()[:8]
 
 
 # ------------------------------------------------------------------ prep
@@ -108,7 +115,7 @@ def _prep_tile(tile):
     return tile, f, a, stat
 
 
-def apply(name, z0, runs, nproc):
+def apply(name, z0, runs, nproc, tag=""):
     import healpy as hp
     import torch
 
@@ -116,12 +123,16 @@ def apply(name, z0, runs, nproc):
     import multiprocessing as mp
 
     from ..parallel import log, my_items, rank_size
+    from . import cache
     from .model import LocalNet, local_sigma
     root, out, zt = N.root(name), sky_dir(name), N.ztag(z0)
     rank, size = rank_size()
-    part = os.path.join(out, f"part_{zt}_{rank:03d}_of_{size:03d}.npz")
+    part = os.path.join(out, f"part_{zt}_{part_tag(runs, tag)}_{rank:03d}_of_{size:03d}.npz")
     if os.path.exists(part):
+        if [str(x) for x in np.load(part)["runs"]] != list(runs):
+            raise SystemExit(f"{part} holds other runs: use another --tag")
         return
+    cache.use_set(name)                                      # the flag mask of the set, before the pool is made
     tiles = my_items(np.load(os.path.join(out, "tiles.npy")).tolist())
     rel, _, _ = load_layout(N.PRODUCT)
     q = (rel >> 6).reshape(64, 8, 64, 8)
@@ -186,13 +197,16 @@ def apply(name, z0, runs, nproc):
     log(f"rank {rank}: {len(done)} tiles")
 
 
-def collect(name, z0, runs):
+def collect(name, z0, runs, tag=""):
     import healpy as hp
 
     from ..parallel import log
     root, out, zt = N.root(name), sky_dir(name), N.ztag(z0)
     npix = hp.nside2npix(N.NSIDE_MAP)
-    parts = sorted(glob.glob(os.path.join(out, f"part_{zt}_*.npz")))
+    parts = sorted(glob.glob(os.path.join(out, f"part_{zt}_{part_tag(runs, tag)}_*_of_*.npz")))
+    sizes = {int(p[:-4].rsplit("_of_", 1)[1]) for p in parts}
+    if len(sizes) != 1 or len(parts) != next(iter(sizes)):
+        raise SystemExit(f"{len(parts)} part files for {zt}, tag {part_tag(runs, tag)}, written by jobs of {sorted(sizes)} ranks: incomplete or mixed")
     maps = {r: np.full(npix, np.nan, np.float32) for r in runs}
     valid, nhits = np.zeros(npix, np.float32), np.zeros(npix, np.float32)
     nt = 0
@@ -230,13 +244,14 @@ def main():
     ap.add_argument("--z0", type=float, default=0.5)
     ap.add_argument("--runs", default="cnn,cnn_flag")
     ap.add_argument("--nproc", type=int, default=24)
+    ap.add_argument("--tag", default="", help="apply, collect: name of the part files (default: made from --runs)")
     a = ap.parse_args()
     if a.stage == "prep":
         prep(a.name, a.nproc)
     elif a.stage == "apply":
-        apply(a.name, a.z0, a.runs.split(","), a.nproc)
+        apply(a.name, a.z0, a.runs.split(","), a.nproc, a.tag)
     else:
-        collect(a.name, a.z0, a.runs.split(","))
+        collect(a.name, a.z0, a.runs.split(","), a.tag)
 
 
 if __name__ == "__main__":

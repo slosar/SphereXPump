@@ -25,6 +25,8 @@ with fitsio.FITS(path) as F:
     wave = F["SPECTRAL_CHANNELS"].read()["WAVELENGTH"]
 good = np.ones(N.NCHAN, bool); good[N.BAD_CHANNELS] = False
 sig = np.load("/pscratch/sd/a/anze/spherex_ls/nn/lrg/sigma.npz")["sigma"]
+from spherexpump.nn import cache                      # noqa: E402
+cache.use_set("lrg")                                  # the flag mask of the set
 d, nh2, valid, outl = _load(tile)                     # background-subtracted, as in the cache
 rel, _, _ = load_layout(N.PRODUCT)
 out["rel"] = rel

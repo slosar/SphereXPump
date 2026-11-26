@@ -35,17 +35,49 @@ with P.tile(6000) as t:
 
 `spherexpump/nn/`: a per-pixel CNN along wavelength and a small network per 8 x 8 pixel block
 give an NSIDE-2048 map; the weights are trained so that its a_lm correlate with those of a
-DESI map in a redshift window (almond transform, exact gradient with the data in GPU memory).
-Method and data format: `docs/NN.md`. First result (DESI LRG, z0 = 0.5):
-`reports/nn_z0500/report.md`, with the redshift kernel of the map from fine DESI slices
-(`kernel.py`) and its cross-correlation with Planck lensing over the whole sky (`sky.py`,
-`lensing.py`; full-sky maps in `nn/lrg/sky/`). Training set: `/pscratch/sd/a/anze/spherex_ls/nn/lrg/` (180 GiB,
-scratch).
+DESI map in a Gaussian redshift window (almond transform, exact gradient with the data in GPU
+memory). An optional penalty keeps the map from following DESI windows at other redshifts.
+Only SPHEREx measurements enter the network: no flag of the SPHEREx pipeline, no external
+catalogue.
+
+- Method, data format, options: `docs/NN.md`.
+- State, all tests so far and the plan: `docs/STATUS.md`. How to pick the work up again:
+  `docs/NN_STATE.md`. Open items and jobs in flight: `NN_TODO.md`.
+- Results: `reports/nn_z0500/report.md` (DESI LRG at z = 0.5, with checks on LRG at z = 0.8 and
+  BGS Bright at z = 0.3): correlation with the target, redshift kernel from fine DESI slices,
+  cross-correlation with Planck lensing, bias of the DESI tracers, architecture tests, the
+  off-window penalty.
+- Training set: `/pscratch/sd/a/anze/spherex_ls/nn/lrg/` (180 GiB, scratch). Weights and scores
+  of all runs and the large result arrays that are not in git:
+  `$PROJ_DIR/SphereXPump_data/nn_lrg/`.
+
+## Layout
+
+| path | content |
+|---|---|
+| `spherexpump/` | the catalogue pipeline (`cli.py`, one module per stage) and the reader |
+| `spherexpump/nn/` | training set, model, loss, training, evaluation (kernel, lensing, bias) |
+| `scripts/` | Slurm job scripts for NERSC (`prod_*.sh`, `nn_*.sh`) and the plotting scripts (`make_*.py`) |
+| `tests/` | tests that run on a CPU without the data: `python -m pytest` |
+| `docs/` | formats, methods, state |
+| `reports/` | reports with their figures and the small result files behind them |
+
+## Tests
+
+`python -m pytest` (needs numpy, torch, healpy, fitsio; a minute at most): the bands and the
+band correlation of the loss, the off-window penalty and its gradient through the transform
+(healpy in place of almond), the size of the fiducial network and that no flag reaches it, the
+defaults of the training script, the file-name rules. On NERSC, `sbatch scripts/nn_selftest.sh`
+runs the same and the GPU check of the almond transform; run it from a new checkout before
+anything else.
 
 ## Running it
 
-NERSC, account m4895. Code in `$PROJ_DIR/SphereXPump` (development) and
-`$PROJ_DIR/SphereXPump_prod` (snapshot used by the production jobs; do not edit while they run).
+NERSC, account m4895. Jobs run from a git checkout, `$PROJ_DIR/SphereXPump`; every training
+run stores the commit it ran from in its `config.json`. `$PROJ_DIR/SphereXPump_prod` is the
+snapshot the v1 catalogue jobs ran from.
+
+Catalogue product:
 
 ```bash
 cd $PROJ_DIR/SphereXPump_prod
@@ -55,3 +87,12 @@ CODE=$PWD V=v1 sbatch --export=ALL --dependency=afterok:<A> scripts/prod_B.sh   
 
 Then copy `<version>/stats/`, `checks.json`, `index.h5` and run
 `python scripts/make_plots.py <that dir> reports/<version>/` locally.
+
+Network (details and all options in `docs/NN.md`):
+
+```bash
+cd $PROJ_DIR/SphereXPump
+sbatch scripts/nn_selftest.sh                                   # tests
+NAME=lrg Z0=0.5 sbatch --export=ALL scripts/nn_prep.sh          # target, auxiliary maps, spectra cache
+Z0=0.5 RUN=fid sbatch --export=ALL scripts/nn_train3.sh         # three seeds of the fiducial network, 24 GPU nodes
+```

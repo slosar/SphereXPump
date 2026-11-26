@@ -29,8 +29,13 @@ class SHT:
     def __init__(self, nside, lmax, device="cuda"):
         import almond
         import cupy as cp
-        self.cp, self.nside, self.lmax, self.device = cp, nside, lmax, device
+        self.cp = cp
         self.plan = almond.SynthesisPlan(nside=nside, lmax=lmax)
+        self._index(nside, lmax, device)
+
+    def _index(self, nside, lmax, device):
+        """Everything but the transform itself (a subclass with another transform calls only this)."""
+        self.nside, self.lmax, self.device = nside, lmax, device
         self.npix = 12 * nside * nside
         mm = np.concatenate([np.full(lmax + 1 - m, m) for m in range(lmax + 1)])
         ll = np.concatenate([np.arange(m, lmax + 1) for m in range(lmax + 1)])
@@ -99,6 +104,21 @@ class Correlator:
     def r_bands(self, a, t):
         x, aa, tt = self.sht.band_sums(a, t, self.idx, self.nb)
         return x / torch.sqrt(aa * tt + 1e-300), x, aa, tt
+
+    def off_window(self, o, t):
+        """An off-target window o (a_lm) against the target t: per band, o = beta t + rest. Returns o, beta
+        and the band power of the rest."""
+        _, x_ot, oo, tt = self.r_bands(o, t)
+        beta = x_ot / tt
+        return o, beta, torch.clamp(oo - beta * x_ot, min=1e-300)
+
+    def leak(self, a, x, aa, offs):
+        """Band correlation [windows, bands] of the map a with the part of every off-target window that is
+        not along the target; zero for a map proportional to the target. x, aa: band sums of a with the
+        target and with itself (r_bands); offs: list of off_window() results."""
+        if not offs:
+            return torch.zeros((0, self.nb), dtype=torch.float64, device=a.device)
+        return torch.stack([(self.r_bands(a, o)[1] - beta * x) / torch.sqrt(aa * pw + 1e-300) for o, beta, pw in offs])
 
     def band_weights(self, t, noise_var_sum):
         """modes x S / (S + N) of the target per band; N = sum of the pixel noise variances

@@ -69,6 +69,8 @@ def scan(name, nproc):
     sigma = np.load(os.path.join(root, "sigma.npz"))["sigma"].astype(np.float32)
     sigma[~(np.isfinite(sigma) & (sigma > 0))] = np.inf
     _G.update(blk_inv=blk_inv, good=good, sigma=sigma)
+    from . import cache
+    cache.use_set(name)                                      # the flag mask of the set, before the pool is made
     tiles = my_items(list(range(C.NTILE)))
     done, stat = [], []
     for tile, s in pool_imap(_scan_tile, tiles, nproc, "patches"):

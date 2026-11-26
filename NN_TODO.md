@@ -141,6 +141,15 @@ by side on 24 GPU nodes (`scripts/nn_train3.sh`), regular queue, 55 min. Common 
 - **User, 2026-11-26: the loss stays at k = 0.4 h/Mpc for every window** (already aggressive; beyond it only the non-linear
   bias of the tracer is reproduced, not wanted). No higher lmax for the low-redshift windows, 32 features everywhere.
 
+**Decisions of the user, 2026-11-26 (production):** every window is trained twice, lam = 0 and lam = 3, compared at the
+end; one network per window; tracers combined with the weight W(z) b_T / sum_T b_T^2 nbar_T; block set = union of the
+tracer footprints; cache rebuilt without any pipeline flag (`--flag-mask 0`, new set name) and bad-patch mask applied;
+loss to 0.4 h/Mpc x chi(z0), 32 features. Code committed and on GitHub (`slosar/SphereXPump`, private); NERSC runs from a
+git checkout (`docs/NN_STATE.md`, section 1). Clean-up of 2026-11-26: fiducial = default of `train.py`, `code` in
+`config.json`, `cache.json` per set, part names of `sky.py`, `tests/`, `scripts/nn_selftest.sh`; checked on NERSC by
+jobs 62030645 (tests: 13 passed; GPU transform OK), 62030646 (leak evaluation identical to before the change),
+62030647 (six-step pilot without options = pilot with the options spelled out).
+
 **Off-window penalty (user, 2026-11-25: willing to give up some correlation for a cleaner window).** Code in
 `train.py` (`--off`, `--lam`). The first scan ran from a separate copy `$PROJ_DIR/SphereXPump_pen` because jobs were
 pending on the main copy; the main copy has the code since 2026-11-26 and `_pen` was deleted that day on the user's word

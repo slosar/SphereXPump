@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spherexpump"
+version = "1.1.0"
+description = "Legacy Surveys and DESI on the SPHEREx pixel grid, and a local network that maps SPHEREx spectra to large-scale structure"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "fitsio", "h5py", "healpy"]
+
+[project.optional-dependencies]
+nn = ["torch", "mpi4py"]          # the training also needs almond and cupy (GPU); see docs/NN.md
+test = ["pytest", "torch", "healpy"]
+
+[tool.setuptools.packages.find]
+include = ["spherexpump*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

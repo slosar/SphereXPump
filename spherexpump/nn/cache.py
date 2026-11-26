@@ -7,9 +7,16 @@ Per tile with blocks:
   stat/tile_NNNNN.npz  block-level summaries
 Blocks are in the order of blocks.npz; [8, 8] is (y, x) inside the aligned image block.
 
-Background: per channel, the median over the valid, non-outlier pixels of each aligned 64 x 64
-image block (an NSIDE-256 cell, 13.7 arcmin). sigma_channel: 1.4826 x MAD of the background-
-subtracted pixels, median over a sample of tiles (sigma.npz)."""
+Background: per channel, the median over the valid pixels of each aligned 64 x 64 image block (an
+NSIDE-256 cell, 13.7 arcmin). sigma_channel: 1.4826 x MAD of the background-subtracted pixels,
+median over a sample of tiles (sigma.npz).
+
+Flags of the SPHEREx pipeline: a set is made with one mask of FLAGS bits (`flag_mask`). Pixels with
+any of these bits are left out of the background and of sigma_channel, and bit 6 of aux marks them.
+The mask of a set is stored in its cache.json and cannot be changed afterwards; a set made before
+cache.json existed used N.FLAG_OUTLIER. New sets use 0 unless told otherwise: OUTLIER is computed
+around the external reference catalogue (docs/NN.md) and the product should not depend on it."""
+import json
 import os
 
 import fitsio
@@ -35,7 +42,7 @@ def _load(tile):
         nh = F["NHITS"].read()
         fl = F["FLAGS"].read()
     valid = np.isfinite(im) & (nh > 0)
-    outl = (fl & N.FLAG_OUTLIER) != 0
+    outl = (fl & _G["flag_mask"]) != 0
     x = _cells(np.where(valid & ~outl, im, np.nan))
     n = np.isfinite(x).sum(-1)
     x = np.sort(x, axis=-1)                                   # NaN last
@@ -86,8 +93,34 @@ def _tile(tile):
     return tile
 
 
-def run(name, nproc, tiles=None, nsample=64, sigma_only=False):
+def use_set(name, flag_mask=None):
+    """Parameters of the cache of a set (cache.json), made on first use, and the flag mask every
+    tile is then read with (_load). A set keeps the parameters it was started with: asking for
+    another flag mask is an error, not a silent reuse of the files that exist."""
     out = N.root(name)
+    fpar = os.path.join(out, "cache.json")
+    if os.path.exists(fpar):
+        par = json.load(open(fpar))
+    else:
+        old = os.path.exists(os.path.join(out, "sigma.npz"))        # made before cache.json existed
+        par = dict(product=N.PRODUCT, flag_mask=N.FLAG_OUTLIER if old else int(flag_mask or 0), min_bg=MIN_BG,
+                   nside_bg=N.NSIDE_BG, bad_channels=N.BAD_CHANNELS, code="before cache.json" if old else N.code_version())
+        os.makedirs(out, exist_ok=True)
+        tmp = f"{fpar}.{os.getpid()}.tmp"                         # several ranks may start at once
+        json.dump(par, open(tmp, "w"), indent=1)
+        os.replace(tmp, fpar)
+    if flag_mask is not None and int(flag_mask) != par["flag_mask"]:
+        raise SystemExit(f"set {name} was made with flag mask {par['flag_mask']}, asked for {int(flag_mask)}: use another set name")
+    if (par["product"], par["min_bg"], par["nside_bg"], list(par["bad_channels"])) != (N.PRODUCT, MIN_BG, N.NSIDE_BG, N.BAD_CHANNELS):
+        raise SystemExit(f"set {name} was made with other constants ({par}): use another set name")
+    _G["flag_mask"] = par["flag_mask"]
+    return par
+
+
+def run(name, nproc, tiles=None, nsample=64, sigma_only=False, flag_mask=None):
+    out = N.root(name)
+    par = use_set(name, flag_mask)                             # before any pool is made: the workers inherit it
+    log(f"set {name}: flag mask {par['flag_mask']}")
     for s in ("spec", "aux", "stat"):
         os.makedirs(os.path.join(out, s), exist_ok=True)
     B = np.load(os.path.join(out, "blocks.npz"))

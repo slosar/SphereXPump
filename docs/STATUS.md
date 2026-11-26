@@ -33,15 +33,15 @@ regressor on the spectra at DESI positions) was not done.
 
 ### Code and version control
 
-- Branch `master`, five commits, last `82a7226` ("Production v1: report, plots, README, docs").
-  No git remote is configured: the history exists only in the working copy (inside Dropbox).
-- **Everything of the network work is uncommitted**: `spherexpump/nn/` (16 files, 2,872
-  lines), 21 scripts (`scripts/nn_*`, `make_nn_plots.py`, `make_bias_plots.py`,
-  `make_arch_plot.py`), `docs/NN.md`, `docs/NN_STATE.md`, this file, `NN_TODO.md`,
-  `reports/nn_z0500/` (262 MiB, most of it data), and changes to `README.md` and `cli.py`.
-- NERSC copy `$PROJ_DIR/SphereXPump`, made by rsync, is what jobs run from. Two frozen
-  snapshots: `SphereXPump_prod` (v1 product jobs) and `SphereXPump_nn1` (architecture runs of
-  2026-11-23; can be deleted when the user agrees).
+- Git, branch `main`, remote `origin` = `github.com/slosar/SphereXPump` (private, since 2026-11-26). The network
+  work was committed that day in two steps: the state as it ran for all tests so far (`949ed36`), then the
+  clean-up before production (defaults, version stamp, file-name rules, tests).
+- Not in git: the nine result arrays over 5 MB of `reports/nn_z0500/data/` (250 MB; `.gitignore`). They are on
+  `$PROJ_DIR/SphereXPump_data/nn_lrg/report_data/`, checked against the local copies.
+- NERSC: `$PROJ_DIR/SphereXPump` is a git checkout and is what jobs run from; it is updated with `git pull` from
+  `$PROJ_DIR/SphereXPump.git`, to which the working copy pushes (`docs/NN_STATE.md`). Every training run stores the
+  commit of the code in its `config.json`. Frozen copies: `SphereXPump_prod` (v1 product jobs) and `SphereXPump_nn1`
+  (architecture runs of 2026-11-23; can be deleted when the user agrees).
 
 | part | modules | what it does |
 |---|---|---|
@@ -52,7 +52,13 @@ regressor on the spectra at DESI positions) was not done.
 
 ### Software tests
 
-There is no unit-test suite and no continuous integration. What exists:
+No continuous integration. What exists:
+
+- `tests/` (pytest, since 2026-11-26; CPU, no data needed, under a second): bands and band correlation of the loss,
+  the off-window leak, the gradient of loss plus penalty through the transform against finite differences (healpy in
+  place of almond), the size of the fiducial network, that no flag reaches it, that `train.py` builds it by default,
+  the rules for cache parameters and part names. `sbatch scripts/nn_selftest.sh` runs them on NERSC together with
+  the GPU check below. Each of four deliberate errors (gradient factor, penalty formula, band edges) fails a test.
 
 - `spherexpump/checks.py`: the checks of the product (round trip of pixels, recount against the
   sweep files, duplicates, layout against SPHEREx 3.38 µm, DESI row links). All passed on v1.
@@ -225,14 +231,12 @@ In order. Items marked **(decision)** need the user's answer before I act.
    the non-linear bias of the tracer and is not wanted; the hope was that a loss to ℓ = 800
    would help the bands below, and it does not (0.000 ± 0.002 at z = 0.5, −0.004 ± 0.005 at
    z = 0.3).
-2. Make the fiducial the default of `train.py`, so a run without options is the documented one.
+2. Done 2026-11-26: the fiducial is the default of `train.py`; a six-step pilot without options reproduces the
+   pilot with the options spelled out.
 
 ### B. Secure what exists (before any long run)
 
-1. **(decision)** Commit the network work and add a remote. At present four days of code exist
-   in one Dropbox directory and an rsync copy. I recommend one commit now, without
-   `reports/nn_z0500/data/` if 262 MiB is too much for the repository (it could go to project
-   storage instead).
+1. Done 2026-11-26: committed, private repository `slosar/SphereXPump` on GitHub, NERSC runs from a checkout.
 2. **(decision)** Copy the product v1 (579 GiB) to project storage, or accept that it is
    rebuilt (30 min, 4 nodes) for as long as the DR11 sweeps and the cubes exist. The shards in
    `v1/work/` (578 GiB) are not needed and can be deleted.
@@ -330,7 +334,7 @@ The code claims I checked are correct. Taken from it:
 |---|---|
 | correlation does not constrain off-target response (1) | the penalty of section 5.G; kernels for all three targets; for production the full matrix of window against redshift |
 | test area evaluated and printed by every run (6) | `train.py` no longer evaluates the test area unless `--test 1`; still to do: default splits of `kernel.py`, and the seed-ensemble normalisation of `analyze.py` from the training area only |
-| cache and whole-sky parts are reused by file name (8) | the rebuild of step C goes into a new set name, the whole-sky rerun into a new directory |
+| cache and whole-sky parts are reused by file name (8) | done 2026-11-26: a set records its cache parameters in `cache.json` and refuses others; whole-sky parts are named after their runs and `collect` refuses mixed or incomplete parts |
 | a failed seed is hidden by `wait` (8) | `nn_train3.sh` and `nn_multi.sh` now fail if any run fails |
 | target file names hold only z0 (8) | `nn-target --tag`; the production targets get tagged names |
 | block-grid sensitivity (3) | one cheap check on real data in step D: apply the trained network with the block grid shifted by 4 pixels and compare the a_lm; no source-injection campaign |

@@ -72,10 +72,7 @@ def main():
         oa = {s: [] for s in SPLITS}
         for to, co in offs:
             for s in SPLITS:
-                o = cor.alm(to, sel[s], c=co)
-                _, x_ot, oo, tt_b = cor.r_bands(o, ta[s])
-                beta = x_ot / tt_b
-                oa[s].append((o, beta, torch.clamp(oo - beta * x_ot, min=1e-300)))
+                oa[s].append(cor.off_window(cor.alm(to, sel[s], c=co), ta[s]))
         for name, v in maps.items():
             res["maps"][name] = {}
             for s in SPLITS:
@@ -85,7 +82,7 @@ def main():
                                         "r_all": float(x.sum() / torch.sqrt(aa.sum() * tt.sum()))}
                 if offs:
                     ro = torch.stack([cor.r_bands(am, o)[0] for o, _, _ in oa[s]])
-                    leak = torch.stack([(cor.r_bands(am, o)[1] - beta * x) / torch.sqrt(aa * pw + 1e-300) for o, beta, pw in oa[s]])
+                    leak = cor.leak(am, x, aa, oa[s])
                     res["maps"][name][s].update(leak=(wbt * leak).sum(-1).cpu().numpy().tolist(), pen=float((wbt * leak ** 2).sum()),
                                                 r_off=(wbt * ro).sum(-1).cpu().numpy().tolist(), leak_bands=leak.cpu().numpy().tolist())
             print(f"lmax {lm} {name:22s} train {res['maps'][name]['train']['score']:+.4f}  val {res['maps'][name]['val']['score']:+.4f}"

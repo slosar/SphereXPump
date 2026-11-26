@@ -2,6 +2,10 @@
 
     srun -n <ranks> --gpus-per-task=1 python -m spherexpump.nn.train --name lrg --z0 0.5 --run cnn
 
+Without further options this is the fiducial network of docs/NN.md (wide spectral CNN, 3 x 3 pixel
+context, no flag inputs, no stellar density input, fp16); every run stores its options and the
+commit of the code in config.json.
+
 One MPI rank per GPU. Every rank keeps a contiguous share of the tiles in GPU memory (spectra
 float16, NHITS / outlier byte uint8). The loss is global (correlation of the a_lm of the output
 map with those of the target) but the map is linear in the block outputs, so the exact gradient
@@ -75,10 +79,7 @@ class Root:
             for i, s in enumerate(SPLITS[:2]):
                 if not self.nmask[s]:
                     continue
-                o = self.cor.alm(to, torch.tensor(bvalid & (split == i), **f8), c=co)
-                _, x_ot, oo, tt_b = self.cor.r_bands(o, self.t[s])
-                beta = x_ot / tt_b
-                self.off[s].append((o, beta, torch.clamp(oo - beta * x_ot, min=1e-300)))
+                self.off[s].append(self.cor.off_window(self.cor.alm(to, torch.tensor(bvalid & (split == i), **f8), c=co), self.t[s]))
 
     def metrics(self, m, s):
         """Band correlations with the target, their weighted mean, the correlation over all modes, and for
@@ -86,9 +87,7 @@ class Root:
         along the target (leak, [windows, bands]; zero for a map proportional to the target)."""
         a = self.cor.alm(m, self.w[s])
         r, x, aa, tt = self.cor.r_bands(a, self.t[s])
-        leak = [(self.cor.r_bands(a, o)[1] - beta * x) / torch.sqrt(aa * pw + 1e-300) for o, beta, pw in self.off.get(s, [])]
-        leak = torch.stack(leak) if leak else torch.zeros((0, len(r)), dtype=r.dtype, device=r.device)
-        return r, (self.wb * r).sum(), x.sum() / torch.sqrt(aa.sum() * tt.sum() + 1e-300), leak
+        return r, (self.wb * r).sum(), x.sum() / torch.sqrt(aa.sum() * tt.sum() + 1e-300), self.cor.leak(a, x, aa, self.off.get(s, []))
 
     def penalty(self, leak):
         """Sum over the off-target windows of the weighted band mean of leak^2."""
@@ -120,7 +119,7 @@ class Root:
             return self.summary(*self.metrics(m, s))
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="lrg")
     ap.add_argument("--z0", type=float, default=0.5)
@@ -133,19 +132,19 @@ def main():
     ap.add_argument("--chunk", type=int, default=4096, help="blocks per chunk in pass 2")
     ap.add_argument("--frac", type=float, default=1.0, help="fraction of the training blocks used in pass 2 "
                     "(random per step; g is exact, the parameter gradient an unbiased estimate)")
-    ap.add_argument("--amp", default="none", choices=["none", "fp16", "bf16"])
-    ap.add_argument("--conv2d", type=int, default=0, help="1: spectral CNN as channels-last 2-D convolutions")
+    ap.add_argument("--amp", default="fp16", choices=["none", "fp16", "bf16"])
+    ap.add_argument("--conv2d", type=int, default=1, help="1: spectral CNN as channels-last 2-D convolutions")
     ap.add_argument("--outlier", type=int, default=0, help="1: feed the OUTLIER / OVERFLOW flag bits (19, 1) of the SPHEREx "
                     "pipeline (computed only where SOURCE is not set, so they carry the reference catalogue); "
                     "0: spectra and NHITS only")
     ap.add_argument("--own", default="", help="thresholds, e.g. 2,3,5: feed flags made from the cube itself, flux > k x the "
                     "noise of the tile in that channel, one input per threshold")
-    ap.add_argument("--block", default="tree", choices=["tree", "conv3"], help="block network: 2 x 2 stride-2 tree, or "
+    ap.add_argument("--block", default="conv3", choices=["tree", "conv3"], help="block network: 2 x 2 stride-2 tree, or "
                     "3 x 3 convolutions on the pixels followed by the mean over the block")
     ap.add_argument("--fscale", type=float, default=3.0, help="flux input is asinh(flux / fscale), flux in channel sigma")
-    ap.add_argument("--stars", type=int, default=1, help="0: the stellar density input is set to zero")
-    ap.add_argument("--width", default="16,32,32,32")
-    ap.add_argument("--nfeat", type=int, default=16)
+    ap.add_argument("--stars", type=int, default=0, help="0: the stellar density input is set to zero")
+    ap.add_argument("--width", default="32,64,64,64")
+    ap.add_argument("--nfeat", type=int, default=32)
     ap.add_argument("--bwidth", type=int, default=32)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--minutes", type=float, default=1e9, help="stop training after this wall time")
@@ -161,7 +160,11 @@ def main():
     ap.add_argument("--off", default="", help="off-target windows, e.g. z0650_w05,z0700_w05 (files target_<name>.npz of the set): the loss gets lam x the sum over these windows of the weighted band mean of the squared correlation of the map with the part of the window that is not along the target")
     ap.add_argument("--lam", type=float, default=0.0, help="weight of the off-target penalty; the kept step is the one with the best validation score - lam x penalty")
     ap.add_argument("--test", type=int, default=0, help="1: evaluate, print and store the test area at the end. Off by default: the test area is looked at once, for the model that is chosen")
-    a = ap.parse_args()
+    return ap
+
+
+def main():
+    a = parser().parse_args()
 
     comm = MPI.COMM_WORLD
     rank, size = comm.Get_rank(), comm.Get_size()
@@ -319,7 +322,7 @@ def main():
         opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=a.wd)
         sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / max(a.warmup, 1)) * (
             0.05 + 0.95 * 0.5 * (1 + np.cos(np.pi * min(s, a.steps) / a.steps))))
-        cfg = dict(vars(a), n_params=npar, ranks=size, n_blocks=nb_all, n_tiles=int(len(tiles)), info=info,
+        cfg = dict(vars(a), code=N.code_version(), n_params=npar, ranks=size, n_blocks=nb_all, n_tiles=int(len(tiles)), info=info,
                    edges=R.cor.edges.tolist(), nmodes=R.cor.nmodes.tolist(), band_weight=R.wb.cpu().numpy().tolist(),
                    target_snr=R.snr.tolist(), n_mask=R.nmask)
         json.dump(cfg, open(os.path.join(run_dir, "config.json"), "w"), indent=1)

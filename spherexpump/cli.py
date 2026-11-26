@@ -36,6 +36,8 @@ def main():
     ap.add_argument("--z0", default="0.5", help="nn stages: window centres, comma separated")
     ap.add_argument("--sigma-z", type=float, default=0.05, help="nn-target: width of the Gaussian redshift window")
     ap.add_argument("--tag", default="", help="nn-target: appended to the file name, target_<ztag><tag>.npz")
+    ap.add_argument("--flag-mask", type=int, default=None, help="nn-sigma, nn-cache: FLAGS bits of the SPHEREx pipeline left out of "
+                    "background and noise (a new set: 0 if not given; an existing set keeps its own, see nn/cache.py)")
     a = ap.parse_args()
     t0 = time.time()
     from .parallel import log
@@ -72,7 +74,7 @@ def main():
         aux.run(a.name, [float(z) for z in a.z0.split(",")], a.nproc)
     elif a.stage in ("nn-sigma", "nn-cache"):
         from .nn import cache
-        cache.run(a.name, a.nproc, _ints(a.tiles), sigma_only=(a.stage == "nn-sigma"))
+        cache.run(a.name, a.nproc, _ints(a.tiles), sigma_only=(a.stage == "nn-sigma"), flag_mask=a.flag_mask)
     elif a.stage == "nn-collect":
         from .nn import cache
         cache.collect(a.name)

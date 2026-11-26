@@ -24,6 +24,18 @@ FLAG_OUTLIER = (1 << 19) | (1 << 1)      # flags that occur on pixels with data 
 PRODUCT = "v1"
 
 
+def code_version():
+    """Commit of the code that is running, with "+changes" if the checkout differs from it;
+    "unknown" if the code is not in a git checkout. Stored with every run."""
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        git = lambda *a: subprocess.run(("git", "-C", here) + a, capture_output=True, text=True, timeout=30, check=True).stdout.strip()
+        return git("rev-parse", "HEAD") + ("+changes" if git("status", "--porcelain", "--untracked-files=no") else "")
+    except Exception:
+        return "unknown"
+
+
 def root(name="lrg"):
     return os.path.join(C.OUT_ROOT, "nn", name)
 
