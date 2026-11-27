@@ -135,17 +135,26 @@ Validation score, lam 0 / lam 3 continued: 0.1: 0.8930 / 0.9054; 0.2: 0.9480 / 0
 from: the run without penalty was still improving at step 300 there, so part of the difference is 120 more steps and
 not the penalty (hence the controls below).
 
-**Running now (2026-11-26, code 41e3ce0):**
+**Controls (2026-11-26, jobs 62071436-9, evaluation 62073310 with tag `_ctl`):** the run without penalty continued
+for 120 steps without penalty (`lam0ft_s0`), validation score: 0.1: 0.9058; 0.3: 0.9052; 0.8: 0.7619; 1.1: 0.4512
+(300 steps: 0.8930, 0.9009, 0.7552, 0.4479; penalised continuation: 0.9054, 0.9050, 0.7460, 0.3961). Its leak values
+are those of the 300-step run. So the gain of the penalised run at low redshift is the 120 extra steps; **the map
+without penalty is `lam0ft_s0`**, and the cost of the penalty is `lam3ft_s0` against `lam0ft_s0`.
+
+**Running now (2026-11-26, code 5cd86d3):**
 
 | job | what |
 |---|---|
-| 62071435 | `scripts/nn_prod_eval.sh` for the twelve new windows, runs `lam0_s0,lam3ft_s0` |
-| 62071436-9 | control: the run without penalty continued in the same way (`--init lam0_s0 --lr 1e-3`, 120 steps, no penalty), run `lam0ft_s0`, windows 0.1, 0.3, 0.8, 1.1; `scripts/nn_multi.sh`, debug queue, 8 nodes each |
+| 62073356, 62073357, 62073358 | `STAGES=lam0ft scripts/nn_prod.sh`, windows 0.2 0.4 0.5 / 0.6 0.7 0.9 / 1.0 1.2 1.3; 24 nodes, 30 min, regular queue |
+| 62073359 | the same, windows 1.4 1.5, 16 nodes |
+| 62073439 | `scripts/nn_prod_kernel.sh` (starts when the four above have ended well): redshift kernels of `lam0ft_s0` and `lam3ft_s0` of all windows against BGS Bright, LRG, ELG slices; 12 nodes, 40 min; output `runs/kern/` |
 
-To do when they end: `scripts/nn_prod_eval.sh` again for the four control windows with `RUNS=lam0_s0,lam0ft_s0,lam3ft_s0`;
-copy `runs/bandeval_z*_prod.json` to `reports/nn_prod/data/bandeval/`; `python scripts/make_prod_plot.py
-reports/nn_prod/data/bandeval reports/nn_prod/figures`; report `reports/nn_prod/report.md`; back up `runs/` to
-`$PROJ_DIR/SphereXPump_data/`. Then: redshift kernels from fine DESI slices, whole-sky maps.
+A local watcher submits `RUNS=lam0_s0,lam0ft_s0,lam3ft_s0 sbatch scripts/nn_prod_eval.sh` (all windows) when the four
+`lam0ft` jobs have ended; if the session is gone, submit it by hand. To do after that: copy
+`runs/bandeval_z*_prod.json` to `reports/nn_prod/data/bandeval/`; `python scripts/make_prod_plot.py
+reports/nn_prod/data/bandeval reports/nn_prod/figures`; report `reports/nn_prod/report.md`; kernel plots from
+`runs/kern/kernel_fit_<ztag>.npz`; back up `runs/` to `$PROJ_DIR/SphereXPump_data/`; whole-sky maps once the user
+has chosen between the two maps per window.
 
 Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
 3.6 min) made the spectra cache of `prod`: 4,314 tiles, 258 GB, `sigma.npz` (0.978 of the `lrg` values in the median),
