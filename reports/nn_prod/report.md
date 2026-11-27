@@ -1,0 +1,129 @@
+# Production maps: fifteen redshift windows, without and with the off-window penalty
+
+2026-11-26. Method: `docs/NN.md`. Earlier tests (architecture, flags, penalty at one window):
+`reports/nn_z0500/report.md`. State and jobs: `NN_TODO.md`, `docs/NN_STATE.md`.
+
+Everything here is measured on the training and validation areas. The test area has not been looked at.
+Every run has one seed.
+
+## Summary
+
+- For every window z0 = 0.1, 0.2, ..., 1.5 there are two maps: one trained without penalty (`<ztag>_lam0ft_s0`)
+  and one with the off-window penalty at λ = 3 (`<ztag>_lam3ft_s0`).
+- Without penalty the validation correlation with the DESI target falls from 0.95 at z0 = 0.2 to 0.76 at 0.8 and
+  0.34 at 1.5.
+- The penalty lowers the rms leak into the windows at least 0.2 away to 0.01 for z0 up to 0.8 and to 0.02 to 0.04
+  above. Without it the rms leak is 0.04 to 0.05 at z0 = 0.5 to 0.8 and 0.07 to 0.09 from 0.9 upwards.
+- The price is small at low redshift and large at high redshift: at most 0.2% of the score up to z0 = 0.4, 0.8 to
+  2.1% from 0.5 to 0.8, 4% at 0.9, and 6 to 16% from 1.0 upwards.
+- A penalised run from a random start does not converge in 300 steps at high redshift. The penalised maps are
+  therefore continued from the unpenalised network. The unpenalised reference is continued in the same way.
+
+## What was made
+
+**Set.** `prod`: 13,838,086 blocks of NSIDE 2048 (11,342 deg², 4,314 SPHEREx tiles), the union of the footprints
+of the four DESI DR1 tracers BGS Bright, LRG, ELG and QSO. The split by NSIDE-8 cells is 71.1% training, 9.5%
+validation, 19.4% test; 299 cells keep the split of the earlier `lrg` set and 25 are new. The spectra cache was
+made without any flag of the SPHEREx pipeline (flag mask 0). The list of anomalous patches removes 72,568 blocks
+(0.52%).
+
+**Cubes.** The SPHEREx cubes are read from
+`/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`. The copy used before disappeared on
+2026-11-25. Four tiles of the old cache were recomputed from the new files and agree bit by bit.
+
+**Targets.** Gaussian windows in redshift with σ_z = 0.06 (1 + z0). In a window, a galaxy of tracer T at redshift
+z has the weight W(z) b_T(z) / Σ_T b_T²(z) n̄_T(z), where the sum is over the tracers present at that position on
+the sky. With this weight the response of the target to matter is W(z). A window uses only the sky where the
+available tracers cover at least 0.9 of W. For z0 = 0.4 and 0.5 this leaves the 6,716 deg² with all four tracers;
+the other windows have 8,900 to 9,150 deg².
+
+**Network and loss.** The fiducial network (90,209 parameters), no flag inputs. The loss is the weighted band
+correlation with the target from ℓ = 30 to ℓmax = 0.4 h/Mpc × χ(z0). The penalty adds λ times the squared
+correlation of the map with every other window at least 0.2 away in redshift, after the part of that window's
+target that is parallel to the own target has been removed. Below, "leak" is this correlation.
+
+**Training.** Three stages per window, 32 GPUs, about 10 s per step:
+
+1. `lam0_s0`: 300 steps from a random start, no penalty (about 50 min).
+2. `lam0ft_s0`: 120 more steps at half the learning rate, no penalty (about 20 min).
+3. `lam3ft_s0`: 120 more steps from the end of stage 1 at half the learning rate, with the penalty at λ = 3.
+
+The kept step of a run is the one with the best validation value of score − λ × penalty.
+
+## Results
+
+![scores](figures/prod_01_scores.png)
+
+Validation area. "rms leak" and "largest leak" are over the windows at least 0.2 away from z0.
+
+| z0 | sigma_z | lmax | area, deg2 | score, no penalty | score, penalty λ = 3 | score, no penalty (300 steps) | change, % | rms leak, no penalty | rms leak, penalty λ = 3 | largest leak, no penalty | largest leak, penalty λ = 3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.1 | 0.066 | 117 | 9152 | 0.9058 | 0.9054 | 0.8930 | -0.0 | 0.019 | 0.012 | 0.043 | 0.024 |
+| 0.2 | 0.072 | 228 | 9152 | 0.9503 | 0.9493 | 0.9480 | -0.1 | 0.006 | 0.007 | 0.012 | 0.014 |
+| 0.3 | 0.078 | 333 | 9153 | 0.9052 | 0.9050 | 0.9009 | -0.0 | 0.014 | 0.011 | 0.035 | 0.022 |
+| 0.4 | 0.084 | 433 | 6716 | 0.8460 | 0.8444 | 0.8442 | -0.2 | 0.028 | 0.010 | 0.047 | 0.016 |
+| 0.5 | 0.090 | 526 | 6716 | 0.8122 | 0.8055 | 0.8099 | -0.8 | 0.040 | 0.011 | 0.085 | 0.022 |
+| 0.6 | 0.096 | 615 | 8897 | 0.7967 | 0.7859 | 0.7902 | -1.4 | 0.042 | 0.010 | 0.094 | 0.023 |
+| 0.7 | 0.102 | 698 | 8897 | 0.7827 | 0.7716 | 0.7788 | -1.4 | 0.044 | 0.011 | 0.089 | 0.019 |
+| 0.8 | 0.108 | 776 | 8897 | 0.7619 | 0.7460 | 0.7552 | -2.1 | 0.048 | 0.013 | 0.091 | 0.025 |
+| 0.9 | 0.114 | 849 | 8897 | 0.6812 | 0.6542 | 0.6788 | -4.0 | 0.066 | 0.020 | 0.158 | 0.036 |
+| 1.0 | 0.120 | 918 | 8946 | 0.5365 | 0.4873 | 0.5305 | -9.2 | 0.092 | 0.027 | 0.236 | 0.064 |
+| 1.1 | 0.126 | 984 | 8946 | 0.4512 | 0.3961 | 0.4479 | -12.2 | 0.092 | 0.024 | 0.224 | 0.067 |
+| 1.2 | 0.132 | 1046 | 8946 | 0.4184 | 0.3503 | 0.4128 | -16.3 | 0.082 | 0.031 | 0.162 | 0.081 |
+| 1.3 | 0.138 | 1104 | 8946 | 0.4003 | 0.3761 | 0.3990 | -6.0 | 0.075 | 0.039 | 0.154 | 0.094 |
+| 1.4 | 0.144 | 1159 | 8946 | 0.3808 | 0.3581 | 0.3773 | -6.0 | 0.078 | 0.027 | 0.158 | 0.052 |
+| 1.5 | 0.150 | 1211 | 8915 | 0.3421 | 0.2938 | 0.3379 | -14.1 | 0.084 | 0.032 | 0.165 | 0.068 |
+
+![leak](figures/prod_02_leak.png)
+
+What the leak profiles show:
+
+- **z0 up to 0.3.** Both maps leak little (rms at most 0.02). The penalty changes nothing that can be read with
+  one seed.
+- **z0 = 0.4 to 0.8.** Without penalty the map correlates at 0.05 to 0.09 with windows 0.2 to 0.4 away. The penalty
+  brings this to 0.02 for 0.2 to 2.1% of the score.
+- **z0 = 0.9 to 1.1.** Without penalty the map leaks strongly into the lower windows (0.19 to 0.26 into the
+  window 0.1 below, 0.16 to 0.24 into the one 0.2 below) and has a negative leak into the window 0.1 above
+  (−0.04 to −0.12). So the redshift response of these maps is shifted low compared to the target. The penalty
+  roughly halves the leak into the window 0.1 below (to 0.08 to 0.12), although that window is not in the
+  penalty, and reduces the leak into the window 0.2 below to 0.03 to 0.07.
+- **z0 = 1.2 to 1.5.** Without penalty the leak into the windows 0.1 to 0.4 below is 0.09 to 0.17. With the
+  penalty it is 0.02 to 0.08. At z0 = 1.3 the penalised map still correlates at 0.09 with the window at 1.5.
+
+## Checks
+
+**Penalised run from a random start.** First form of the production runs, windows 0.5, 1.1 and 1.5 (runs
+`lam3_s0`). Validation score and penalty: 0.8039 and 0.0062, 0.2836 and 0.0225, 0.2075 and 0.0363. The runs at 1.1
+and 1.5 were still rising by 0.02 to 0.04 per 50 steps at the end. The continued runs reach 0.8055 and 0.0058,
+0.3961 and 0.0186, 0.2938 and 0.0335: a higher score and a lower penalty at all three windows.
+
+**Extra steps without penalty.** The unpenalised run gains from the 120 further steps: +0.013 at z0 = 0.1, +0.004
+at 0.3, +0.007 at 0.8, +0.003 at 1.1. Its leak values do not change (at z0 = 1.1 the validation penalty over all
+windows is 0.163 before and 0.159 after). The comparison above is therefore between two runs of equal length.
+
+**Training against validation.** The training score is higher than the validation score by at most 0.02 for the
+unpenalised maps and at most 0.03 for the penalised ones. The rms leak of the penalised maps on the training area
+is 0.002 to 0.012 up to z0 = 0.8 and 0.016 to 0.034 above, so the leak that remains at high redshift is not only a
+difference between the two areas.
+
+## Limits
+
+- One seed per run. In the earlier tests two seeds of a penalised run differed by 0.006 in validation score, so
+  differences of this size between the two maps of a window are not established. The change at z0 = 1.3 and 1.4
+  (−6%) against 1.2 (−16%) is of this kind: at 1.3 the kept step is step 62 of 120.
+- The leak is measured against the same DESI tracers that define the targets. A response to matter at a redshift
+  where DESI has few galaxies is not seen by it.
+- The windows are wide (σ_z = 0.09 at z0 = 0.5, 0.15 at 1.5), so neighbouring targets overlap strongly. The leak
+  into a window 0.1 away is the correlation with a small orthogonal part of that target and is noisy.
+- The correlation is with the DESI galaxy target, shot noise included. The network sees some of the same galaxies,
+  so the score is not bounded by the signal fraction of the target and cannot be converted into a correlation with
+  matter without a model.
+
+## Where things are
+
+| what | where |
+|---|---|
+| runs | `$PSCRATCH/spherex_ls/nn/prod/runs/<ztag>_<run>/` (`config.json`, `history.json`, `best_params.npy`, `map.npy`) |
+| targets | `$PSCRATCH/spherex_ls/nn/prod/target_<ztag>.npz`, `target.json`, `target_kernels.npz` (copies of the two small files in `data/`) |
+| evaluation | `data/bandeval/bandeval_<ztag>_prod.json`, `summary.json`, `summary.md`; controls `data/bandeval_<ztag>_ctl.json` |
+| scripts | `scripts/nn_targets.sh`, `nn_prep.sh`, `nn_prod.sh`, `nn_prod_eval.sh`, `make_prod_plot.py` |
