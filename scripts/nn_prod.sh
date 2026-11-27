@@ -1,15 +1,17 @@
 #!/bin/bash
-#SBATCH -A m4895_g -C gpu -q regular -N 24 -t 01:35:00
+#SBATCH -A m4895_g -C gpu -q regular -N 24 -t 01:58:00
 #SBATCH --ntasks-per-node=4 --gpus-per-task=1 -c 32
 #SBATCH -J spx_nnp -o logs/%x-%j.out
-# Production runs of windows side by side, NPER nodes per window. Per window, one after the other:
-#   <ztag>_lam0_s<seed>        fiducial network, no penalty, STEPS steps
-#   <ztag>_lam<LAM>ft_s<seed>  the same network continued with the off-window penalty: FT steps at LR_FT from the
-#                              kept parameters of the first run (a penalised run from a random start does not
-#                              converge in 300 steps at high redshift; NN_TODO.md, 2026-11-26)
+# Production runs of windows side by side, NPER nodes per window. Per window, one after the other (STAGES):
+#   lam0    <ztag>_lam0_s<seed>        fiducial network, no penalty, STEPS steps from a random start
+#   lam0ft  <ztag>_lam0ft_s<seed>      the same network continued without penalty: FT steps at LR_FT from the kept
+#                                      parameters of lam0 (the run still improves at step 300; this is the map
+#                                      without penalty and the like-for-like reference of the next one)
+#   lam3ft  <ztag>_lam<LAM>ft_s<seed>  continued in the same way with the off-window penalty (a penalised run from
+#                                      a random start does not converge in 300 steps at high redshift)
 # The off windows of a window are the other windows of the set at least DZMIN away in redshift.
 #   WINDOWS="0.1 0.2 0.3" sbatch --export=ALL scripts/nn_prod.sh              # -N = NPER x number of windows
-#   SKIP0=1 WINDOWS="0.5" sbatch -N 8 -t 00:30:00 -q debug --export=ALL scripts/nn_prod.sh    # only the second run
+#   STAGES=lam0ft WINDOWS="0.2 0.4 0.5" sbatch -t 00:30:00 --export=ALL scripts/nn_prod.sh     # one stage only
 source scripts/nn_env.sh
 NAME=${NAME:-prod}; LAM=${LAM:-3}; SEED=${SEED:-0}; DZMIN=${DZMIN:-0.2}; NPER=${NPER:-8}
 STEPS=${STEPS:-300}; MIN0=${MIN0:-56}; FT=${FT:-120}; MIN1=${MIN1:-24}; LR_FT=${LR_FT:-1e-3}
@@ -28,10 +30,14 @@ print(','.join('z%04d' % round(1000 * float(x)) for x in '$ALL'.split() if abs(f
         $PYNN -u -m spherexpump.nn.train --name $NAME --z0 $z --kind cnn --seed $SEED "$@"
     }
     L=logs/spx_nnp-${SLURM_JOB_ID}_z${z}
-    if [ -z "$SKIP0" ]; then
-      run --run lam0_s$SEED --steps $STEPS --minutes $MIN0 > ${L}_lam0_s$SEED.out 2>&1 || exit 1
-    fi
-    run --run lam${LAM}ft_s$SEED --steps $FT --minutes $MIN1 --lr $LR_FT --off $OFF --lam $LAM --init lam0_s$SEED > ${L}_lam${LAM}ft_s$SEED.out 2>&1
+    for st in ${STAGES:-lam0 lam0ft lam3ft}; do
+      case $st in
+        lam0)   run --run lam0_s$SEED --steps $STEPS --minutes $MIN0 > ${L}_lam0_s$SEED.out 2>&1 || exit 1;;
+        lam0ft) run --run lam0ft_s$SEED --steps $FT --minutes $MIN1 --lr $LR_FT --init lam0_s$SEED > ${L}_lam0ft_s$SEED.out 2>&1 || exit 1;;
+        lam3ft) run --run lam${LAM}ft_s$SEED --steps $FT --minutes $MIN1 --lr $LR_FT --off $OFF --lam $LAM --init lam0_s$SEED \
+                  > ${L}_lam${LAM}ft_s$SEED.out 2>&1 || exit 1;;
+      esac
+    done
   ) &
   pids+=($!); names+=($z)
 done
