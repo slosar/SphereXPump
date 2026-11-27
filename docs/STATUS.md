@@ -7,7 +7,8 @@ result, and what I (Claude) think should come next. Details are in the files it 
 |---|---|
 | how to recover after an interruption, where every file is | `docs/NN_STATE.md` |
 | method of the network work | `docs/NN.md` |
-| all numbers and figures of the network work | `reports/nn_z0500/report.md` |
+| all numbers and figures of the network work up to production | `reports/nn_z0500/report.md` |
+| the production maps (fifteen windows, 2026-11-26) | `reports/nn_prod/report.md` |
 | open items and jobs in flight | `NN_TODO.md` |
 | the catalogue product: format, pipeline, numbers | `docs/DATA_FORMAT.md`, `docs/PIPELINE.md`, `reports/v1/report.md` |
 | the original brief | `docs/HANDOFF.md` |
@@ -185,6 +186,22 @@ Report section "Off-window penalty", figure `nn_16_penalty.png`, numbers in
 - The cost is not monotonic in λ: penalised training is bumpier in the first 90 steps, and part of the cost is
   that. A delayed start of the penalty is not tried.
 
+### Production (2026-11-26, finished)
+
+Fifteen windows z0 = 0.1 to 1.5 on the set `prod` (union of the four DESI footprints, 11,342 deg², combined-tracer
+targets, no pipeline flags, anomalous patches removed). Per window a map without penalty and a map with the
+off-window penalty at λ = 3, both continued for 120 steps from a 300-step run. Report `reports/nn_prod/report.md`.
+
+- Validation score without penalty: 0.91, 0.95, 0.91, 0.85, 0.81, 0.80, 0.78, 0.76 for z0 = 0.1 to 0.8, then
+  0.68, 0.54, 0.45, 0.42, 0.40, 0.38, 0.34 for 0.9 to 1.5.
+- Penalty: rms leak into the windows at least 0.2 away falls to 0.01 (z0 ≤ 0.8) and 0.02 to 0.04 (above), from
+  up to 0.09. Cost: at most 0.2% of the score up to z0 = 0.4, 0.8 to 2.1% for 0.5 to 0.8, 4% at 0.9, 6 to 16% above.
+- A penalised run from a random start does not converge in 300 steps at z0 ≥ 1.1; hence the continuation.
+- Kernels from fine DESI slices agree with the leak values. Maps for z0 ≥ 1.2 respond negatively to LRGs at
+  z = 0.6 to 0.95 with either training (not understood). The kernel estimate with shot-noise subtraction fails for
+  ELG slices; the production figure uses the one without.
+- The SPHEREx cubes moved to `/global/cfs/cdirs/cosmo/staging/spherex/dr1/...` (same data, checked on four tiles).
+
 ## 4. What is established and what is not
 
 Established:
@@ -271,7 +288,10 @@ In order. Items marked **(decision)** need the user's answer before I act.
    extinction, inside and outside the training area. Not done so far, and a map intended for
    cosmology needs it more than another 0.005 of correlation.
 
-### E. The production run (user's plan of 2026-11-24)
+### E. The production run (user's plan of 2026-11-24; training done 2026-11-26, see section 3 "Production")
+
+Still open from this list: the choice between the two maps per window (the user's), whole-sky maps, lensing
+amplitude, the one look at the test area. The text below is the plan as written before the runs.
 
 Fifteen windows, z0 = 0.1 to 1.5, σ = 0.06 (1 + z0). Decisions and my recommendations:
 

@@ -8,6 +8,13 @@ state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 (`config.SPHEREX_ROOT`); the copy on the other user's scratch is gone. The new files reproduce the cached spectra of the
 set `lrg` exactly (four tiles compared). Details: "In flight" part of `NN_TODO.md`.
 
+**2026-11-26: production is done for all fifteen windows on the set `prod`** (`reports/nn_prod/report.md`). Per window
+the maps are the runs `<ztag>_lam0ft_s0` (no penalty) and `<ztag>_lam3ft_s0` (penalty) in
+`$PSCRATCH/spherex_ls/nn/prod/runs/`; a copy of everything needed to remake them is in
+`$PROJ_DIR/SphereXPump_data/nn_prod/`. Scripts: `scripts/nn_targets.sh` (targets), `nn_prep.sh` (cache), `nn_prod.sh`
+(training, three stages), `nn_prod_eval.sh` (scores and leak), `nn_prod_kernel.sh` (kernels). Open items: top of the
+"In flight" part of `NN_TODO.md`.
+
 ## 1. Where the code is
 
 | copy | path | note |

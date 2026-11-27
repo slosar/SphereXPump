@@ -141,20 +141,30 @@ for 120 steps without penalty (`lam0ft_s0`), validation score: 0.1: 0.9058; 0.3:
 are those of the 300-step run. So the gain of the penalised run at low redshift is the 120 extra steps; **the map
 without penalty is `lam0ft_s0`**, and the cost of the penalty is `lam3ft_s0` against `lam0ft_s0`.
 
-**Running now (2026-11-26, code 5cd86d3):**
+**Production finished (2026-11-26, last code 8729bc4). Nothing is running.** Report: `reports/nn_prod/report.md`.
 
-| job | what |
-|---|---|
-| 62073356, 62073357, 62073358 | `STAGES=lam0ft scripts/nn_prod.sh`, windows 0.2 0.4 0.5 / 0.6 0.7 0.9 / 1.0 1.2 1.3; 24 nodes, 30 min, regular queue |
-| 62073359 | the same, windows 1.4 1.5, 16 nodes |
-| 62073439 | `scripts/nn_prod_kernel.sh` (starts when the four above have ended well): redshift kernels of `lam0ft_s0` and `lam3ft_s0` of all windows against BGS Bright, LRG, ELG slices; 12 nodes, 40 min; output `runs/kern/` |
+- Maps per window: `<ztag>_lam0ft_s0` (no penalty) and `<ztag>_lam3ft_s0` (penalty, lam = 3), all fifteen windows.
+  Jobs 62073356-9 (`STAGES=lam0ft scripts/nn_prod.sh`, 20 to 22 min) made `lam0ft_s0` for the eleven windows that
+  did not have it. `scripts/nn_prod.sh` now runs the three stages `lam0`, `lam0ft`, `lam3ft` for a window.
+- Evaluation: job 62075145 (`RUNS=lam0_s0,lam0ft_s0,lam3ft_s0 sbatch scripts/nn_prod_eval.sh`) ->
+  `runs/bandeval_<ztag>_prod.json`, local copies and `summary.json` / `summary.md` in `reports/nn_prod/data/bandeval/`.
+- Kernels: job 62073439 (`scripts/nn_prod_kernel.sh`, 12 GPU nodes, 8 min) -> `runs/kern/`; local copies of
+  `kernel_fit_<ztag>.npz` in `reports/nn_prod/data/kern/`. Figures: `python scripts/make_prod_plot.py
+  reports/nn_prod/data/bandeval reports/nn_prod/figures` and `python scripts/make_prod_kernel_plot.py
+  reports/nn_prod/data/kern reports/nn_prod/figures "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3" train` (and `val`).
+- Copy on project storage: `$PROJ_DIR/SphereXPump_data/nn_prod/` (set files, targets, per run the small files and
+  `best_params.npy`, the maps of the thirty final runs, evaluation and kernel fits).
 
-A local watcher submits `RUNS=lam0_s0,lam0ft_s0,lam3ft_s0 sbatch scripts/nn_prod_eval.sh` (all windows) when the four
-`lam0ft` jobs have ended; if the session is gone, submit it by hand. To do after that: copy
-`runs/bandeval_z*_prod.json` to `reports/nn_prod/data/bandeval/`; `python scripts/make_prod_plot.py
-reports/nn_prod/data/bandeval reports/nn_prod/figures`; report `reports/nn_prod/report.md`; kernel plots from
-`runs/kern/kernel_fit_<ztag>.npz`; back up `runs/` to `$PROJ_DIR/SphereXPump_data/`; whole-sky maps once the user
-has chosen between the two maps per window.
+**Open after production:**
+
+1. The user chooses per window between the two maps (the trade-off is in the report). Then whole-sky maps
+   (`sky.py apply`) for the chosen runs. `sky.py` has not been run on the set `prod` yet.
+2. Maps for z0 >= 1.2 respond negatively to LRGs at z = 0.6 to 0.95 with either training; not understood.
+3. `kernel.py` with shot-noise subtraction (K1) fails for ELG slices; the production figure uses K0. A kernel
+   estimator that works in the shot-noise dominated regime (wider slices, or a fit of the shot term) is open.
+4. Independent check of the high-redshift maps: Planck lensing cross-correlation (`lensing.py`, not adapted to
+   the set `prod`), or QSO slices.
+5. One seed per run; the test area has not been looked at.
 
 Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
 3.6 min) made the spectra cache of `prod`: 4,314 tiles, 258 GB, `sigma.npz` (0.978 of the `lrg` values in the median),
