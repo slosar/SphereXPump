@@ -2,10 +2,11 @@
 every map into the other windows, locally:
 
     python scripts/make_prod_plot.py <directory with bandeval_<ztag>_prod.json> <output directory> \
-        [lam0_s0=no penalty,lam3ft_s0=penalty λ = 3]
+        [lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3,lam0_s0=no penalty (300 steps)]
 
-Writes prod_01_scores.png, prod_02_leak.png and summary.json (next to the bandeval files). The first run of the
-list is the reference. Nothing here uses the test area.
+Writes prod_01_scores.png, prod_02_leak.png, and summary.json and summary.md (next to the bandeval files). The
+first run of the list is the reference; the first two are drawn, the others only appear in the tables. Nothing
+here uses the test area.
 """
 import glob
 import json
@@ -40,7 +41,8 @@ def load(d, runs):
         res = next(iter(J["lmax"].values()))
         z0 = J["info"]["z0"]
         zo = np.array([zof(o) for o in res["off"]])
-        w = {"z0": z0, "lmax": J["info"]["lmax"], "sigma_z": J["info"]["sigma_z"], "z_off": zo.tolist(), "runs": {}}
+        w = {"z0": z0, "lmax": J["info"]["lmax"], "sigma_z": J["info"]["sigma_z"], "area_deg2": J["info"].get("area_deg2"),
+             "z_off": zo.tolist(), "runs": {}}
         for r in runs:
             if r not in res["maps"]:
                 continue
@@ -55,9 +57,11 @@ def load(d, runs):
 
 def main():
     d, outdir = sys.argv[1], sys.argv[2]
-    pairs = [x.split("=", 1) for x in (sys.argv[3] if len(sys.argv) > 3 else "lam0_s0=no penalty,lam3ft_s0=penalty λ = 3").split(",")]
-    runs, label = [p[0] for p in pairs], dict(pairs)
-    S = load(d, runs)
+    pairs = [x.split("=", 1) for x in (sys.argv[3] if len(sys.argv) > 3 else
+                                       "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3,lam0_s0=no penalty (300 steps)").split(",")]
+    allruns, label = [p[0] for p in pairs], dict(pairs)
+    S = load(d, allruns)
+    runs = allruns[:2]
     json.dump(S, open(os.path.join(d, "summary.json"), "w"), indent=1)
     os.makedirs(outdir, exist_ok=True)
     zs = sorted(S, key=float)
@@ -107,10 +111,20 @@ def main():
     fig.savefig(os.path.join(outdir, "prod_02_leak.png"))
     plt.close(fig)
 
-    print("window  " + "  ".join(f"{label[r]:>22s}" for r in runs) + "   (validation score, rms leak into windows with |dz| >= 0.2)")
+    def val(z, r, k):
+        return S[z]["runs"][r]["val"][k] if r in S[z]["runs"] else np.nan
+
+    L = ["| z0 | sigma_z | lmax | area, deg2 | " + " | ".join(f"score, {label[r]}" for r in allruns) + " | change, % | "
+         + " | ".join(f"rms leak, {label[r]}" for r in runs) + " | " + " | ".join(f"largest leak, {label[r]}" for r in runs) + " |",
+         "|" + "---|" * (4 + len(allruns) + 1 + 2 * len(runs))]
     for z in zs:
-        print(f"{z:>6s}  " + "  ".join(f"{S[z]['runs'][r]['val']['score']:14.4f} {S[z]['runs'][r]['val']['leak_rms_far']:7.4f}" if r in S[z]["runs"] else " " * 22
-                                       for r in runs))
+        w = S[z]
+        ch = 100 * (val(z, runs[1], "score") / val(z, runs[0], "score") - 1) if len(runs) > 1 else np.nan
+        L.append(f"| {z} | {w['sigma_z']:.3f} | {w['lmax']} | {w['area_deg2'] or 0:.0f} | " + " | ".join(f"{val(z, r, 'score'):.4f}" for r in allruns)
+                 + f" | {ch:+.1f} | " + " | ".join(f"{val(z, r, 'leak_rms_far'):.3f}" for r in runs) + " | "
+                 + " | ".join(f"{val(z, r, 'leak_max_far'):.3f}" for r in runs) + " |")
+    open(os.path.join(d, "summary.md"), "w").write("\n".join(L) + "\n")
+    print("\n".join(L))
 
 
 if __name__ == "__main__":
