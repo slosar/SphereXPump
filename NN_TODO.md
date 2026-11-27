@@ -126,21 +126,26 @@ without penalty into all other windows (job 62041606, `runs/bandeval_<ztag>_prod
 0.230, 0.209 into 0.8, 0.9, 1.0 and 0.090, 0.112 into 1.4, 1.5; at 1.5 it is 0.083 to 0.173 into 1.0 to 1.4; at 0.5 at
 most 0.086 (into 0.7).
 
-**Running now (2026-11-26, code 7d8b7c0):**
+**All fifteen windows trained (2026-11-26):** jobs 62043826-9 (`scripts/nn_prod.sh`, 24 GPU nodes, 73 to 76 min each)
+made `lam0_s0` and `lam3ft_s0` for the windows 0.1-0.4, 0.6-1.0, 1.2-1.4; 0.5, 1.1, 1.5 are from the jobs above.
+Validation score, lam 0 / lam 3 continued: 0.1: 0.8930 / 0.9054; 0.2: 0.9480 / 0.9493; 0.3: 0.9009 / 0.9050;
+0.4: 0.8442 / 0.8444; 0.5: 0.8099 / 0.8055; 0.6: 0.7902 / 0.7859; 0.7: 0.7788 / 0.7716; 0.8: 0.7552 / 0.7460;
+0.9: 0.6788 / 0.6542; 1.0: 0.5305 / 0.4873; 1.1: 0.4479 / 0.3961; 1.2: 0.4128 / 0.3503; 1.3: 0.3990 / 0.3761;
+1.4: 0.3773 / 0.3581; 1.5: 0.3379 / 0.2938. Below z0 = 0.5 the continued run scores higher than the run it started
+from: the run without penalty was still improving at step 300 there, so part of the difference is 120 more steps and
+not the penalty (hence the controls below).
+
+**Running now (2026-11-26, code 41e3ce0):**
 
 | job | what |
 |---|---|
-| 62043826 | `scripts/nn_prod.sh`, windows 0.1 0.2 0.3 |
-| 62043827 | `scripts/nn_prod.sh`, windows 0.4 0.6 0.7 |
-| 62043828 | `scripts/nn_prod.sh`, windows 0.8 0.9 1.0 |
-| 62043829 | `scripts/nn_prod.sh`, windows 1.2 1.3 1.4 |
-| 62043836 | `scripts/nn_prod_eval.sh`, windows 0.5 1.1 1.5, runs `lam0_s0,lam3_s0,lam3ft_s0` |
+| 62071435 | `scripts/nn_prod_eval.sh` for the twelve new windows, runs `lam0_s0,lam3ft_s0` |
+| 62071436-9 | control: the run without penalty continued in the same way (`--init lam0_s0 --lr 1e-3`, 120 steps, no penalty), run `lam0ft_s0`, windows 0.1, 0.3, 0.8, 1.1; `scripts/nn_multi.sh`, debug queue, 8 nodes each |
 
-`nn_prod.sh`: 24 GPU nodes, 8 per window, regular queue, wall time 01:35; per window `lam0_s0` (300 steps, at most 56
-min) and then `lam3ft_s0` (120 steps, at most 24 min). Logs `logs/spx_nnp-<job>_z<z0>_<run>.out`. If a job dies after
-the first run of a window: `SKIP0=1 WINDOWS="<z0>" sbatch -N 8 -t 00:30:00 -q debug --export=ALL scripts/nn_prod.sh`.
-To do when they end: `WINDOWS="..." RUNS=lam0_s0,lam3ft_s0 sbatch --export=ALL scripts/nn_prod_eval.sh` for the twelve
-windows, kernels, table of lam 0 against lam 3 per window, report; back up `runs/` to `$PROJ_DIR/SphereXPump_data/`.
+To do when they end: `scripts/nn_prod_eval.sh` again for the four control windows with `RUNS=lam0_s0,lam0ft_s0,lam3ft_s0`;
+copy `runs/bandeval_z*_prod.json` to `reports/nn_prod/data/bandeval/`; `python scripts/make_prod_plot.py
+reports/nn_prod/data/bandeval reports/nn_prod/figures`; report `reports/nn_prod/report.md`; back up `runs/` to
+`$PROJ_DIR/SphereXPump_data/`. Then: redshift kernels from fine DESI slices, whole-sky maps.
 
 Done before that, same day: job 62037181 (`scripts/nn_prep.sh`, `NAME=prod TARGET=0 FLAG_MASK=0`, bad-patch mask of `lrg`;
 3.6 min) made the spectra cache of `prod`: 4,314 tiles, 258 GB, `sigma.npz` (0.978 of the `lrg` values in the median),
