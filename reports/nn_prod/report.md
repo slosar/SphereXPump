@@ -87,8 +87,53 @@ What the leak profiles show:
   (−0.04 to −0.12). So the redshift response of these maps is shifted low compared to the target. The penalty
   roughly halves the leak into the window 0.1 below (to 0.08 to 0.12), although that window is not in the
   penalty, and reduces the leak into the window 0.2 below to 0.03 to 0.07.
-- **z0 = 1.2 to 1.5.** Without penalty the leak into the windows 0.1 to 0.4 below is 0.09 to 0.17. With the
-  penalty it is 0.02 to 0.08. At z0 = 1.3 the penalised map still correlates at 0.09 with the window at 1.5.
+- **z0 = 1.2 to 1.5.** Without penalty the leak into the windows 0.1 to 0.3 below is 0.09 to 0.17. With the
+  penalty it is 0.03 to 0.08. At z0 = 1.3 the penalised map still correlates at 0.09 with the window at 1.5.
+
+## Redshift kernels from fine DESI slices
+
+Every map was regressed on Gaussian slices of three DESI tracers (σ = 0.01 in redshift, centres 0.02 apart):
+BGS Bright below z = 0.5, LRG from 0.4 to 1.1, ELG from 0.8 to 1.6 (job 62073439, `scripts/nn_prod_kernel.sh`). The
+figure shows the kernel times b(z) on the training area, where the errors are smallest. The validation area gives
+the same picture with errors about three times larger (`figures/prod_03_kernels_val.png`).
+
+![kernels](figures/prod_03_kernels_train.png)
+
+How to read it:
+
+- The kernel is the regression on the slice maps as observed, without subtracting their shot noise. The version
+  with the subtraction, used in the earlier report, fails for the ELG slices, whose power at these multipoles is
+  mostly shot noise: at z0 = 1.0 it returns a constant of −130 ± 280 in units where the present kernel peaks at 1.
+- Without the subtraction a kernel is damped where the slices are noisy. The signal fraction of a slice is about
+  0.3 to 0.5 for LRG and 0.1 to 0.2 for ELG, so features seen in the LRG slices are drawn two to three times too
+  large compared to features seen in the ELG slices. The two maps of a window can be compared tracer by
+  tracer; the heights of different tracers cannot.
+- Each panel is scaled to its largest unpenalised value, and each kernel is per unit rms of its map.
+
+What it shows:
+
+- **z0 = 0.1 to 0.8.** The kernel follows the window of the target. Without penalty there is a shoulder on the
+  high-redshift side from z0 = 0.4 upwards, which the penalty removes. Summed over the LRG slices outside 2 σ_z of
+  the window, the kernel falls from 2.01 ± 0.09 to 0.81 ± 0.10 at z0 = 0.5 and from 1.27 ± 0.03 to 0.73 ± 0.03 at
+  0.8; inside the window it changes from 9.6 to 9.2 and from 13.5 to 12.9.
+- **z0 = 0.9 to 1.1.** In the LRG slices the unpenalised kernel peaks below z0 (near 0.86 for z0 = 0.9 and 0.92
+  for 1.0) and has a tail down to z = 0.5. LRGs become sparse above z = 1, which also pulls the apparent peak down.
+  The penalty removes the tail and narrows the kernel from the low side.
+- **z0 = 1.2 to 1.5.** The unpenalised maps respond positively to BGS galaxies at z = 0.1 to 0.4 and negatively
+  to LRGs at z = 0.6 to 0.95. The penalty removes most of the BGS response (sum over the BGS slices: 4.0 ± 0.2 to
+  0.9 ± 0.2 at z0 = 1.2, 3.6 ± 0.3 to 0.1 ± 0.3 at 1.5). The negative response to LRGs remains. Summed over
+  the LRG slices outside the window it goes from −9.2 ± 0.6 to −4.8 ± 0.5 at z0 = 1.5, but from −0.8 ± 0.3 to
+  −3.6 ± 0.4 at 1.2 and from −1.9 ± 0.5 to −6.2 ± 0.4 at 1.3. Part of that change is the loss of the positive
+  response at z = 0.4 to 0.5, which is in the same sum. In the ELG slices the kernel follows the window; the penalty lowers it outside 2 σ_z (3.5 to 1.7 at
+  z0 = 1.2, 5.1 to 0.8 at 1.5) and also inside (15.6 to 12.2, 16.0 to 9.7).
+
+The numbers are sums of the plotted kernel over the slices, from `data/kern/kernel_summary_train.json`. They agree
+in sign with the leak values above: at z0 = 1.5 the unpenalised map has a positive leak into the windows at 0.1 to
+0.3 and a negative leak into 0.6 to 0.9.
+
+Not understood: why the maps for z0 ≥ 1.2 respond negatively to LRGs at z = 0.6 to 0.95, and why the penalty,
+which includes these windows, does not remove this. The leak into a window is measured against the
+combined target of that window, the kernel against one tracer, so the two need not vanish together.
 
 ## Checks
 
@@ -111,6 +156,8 @@ difference between the two areas.
 - One seed per run. In the earlier tests two seeds of a penalised run differed by 0.006 in validation score, so
   differences of this size between the two maps of a window are not established. The change at z0 = 1.3 and 1.4
   (−6%) against 1.2 (−16%) is of this kind: at 1.3 the kept step is step 62 of 120.
+- The maps for z0 ≥ 1.2 have a negative response to LRGs at z = 0.6 to 0.95 with either training (kernel section).
+  This is not understood.
 - The leak is measured against the same DESI tracers that define the targets. A response to matter at a redshift
   where DESI has few galaxies is not seen by it.
 - The windows are wide (σ_z = 0.09 at z0 = 0.5, 0.15 at 1.5), so neighbouring targets overlap strongly. The leak
@@ -126,4 +173,5 @@ difference between the two areas.
 | runs | `$PSCRATCH/spherex_ls/nn/prod/runs/<ztag>_<run>/` (`config.json`, `history.json`, `best_params.npy`, `map.npy`) |
 | targets | `$PSCRATCH/spherex_ls/nn/prod/target_<ztag>.npz`, `target.json`, `target_kernels.npz` (copies of the two small files in `data/`) |
 | evaluation | `data/bandeval/bandeval_<ztag>_prod.json`, `summary.json`, `summary.md`; controls `data/bandeval_<ztag>_ctl.json` |
-| scripts | `scripts/nn_targets.sh`, `nn_prep.sh`, `nn_prod.sh`, `nn_prod_eval.sh`, `make_prod_plot.py` |
+| kernels | `$PSCRATCH/spherex_ls/nn/prod/runs/kern/kernel_<ztag>_<tracer>.npz`; `data/kern/kernel_fit_<ztag>.npz`, `kernel_summary_<split>.json` |
+| scripts | `scripts/nn_targets.sh`, `nn_prep.sh`, `nn_prod.sh`, `nn_prod_eval.sh`, `nn_prod_kernel.sh`, `make_prod_plot.py`, `make_prod_kernel_plot.py` |
