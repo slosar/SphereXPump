@@ -1,8 +1,67 @@
 # State of the network work and how to recover
 
-Updated 2026-11-26. This file is the place to start after any interruption. Method:
+Updated 2026-11-30. This file is the place to start after any interruption. Method:
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
+
+## 0. Start here (state on 2026-11-30, 13:45 PST)
+
+Everything is committed and pushed (`origin` and `nersc`); the working tree is clean. A restart of the local machine
+loses only the background watcher of the jobs. The history of the second round, with all numbers and decisions:
+"In flight" part of `NN_TODO.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.
+
+**Waiting on three jobs** (submitted 2026-11-30 01:31 PST, all pending at 13:45 PST; the GPU partition is full):
+
+| job | script | what | state |
+|---|---|---|---|
+| 62284674 | `nn_prod.sh`, 32 GPU nodes, 2 h 20 min | set `prodw`, wide windows z0 = 1.2, 1.4, 1.6, 1.8, stages `lam0_s0`, `lam0ft_s0`, `lam3ft_s0` | pending, priority |
+| 62287912 | `nn_prod_eval.sh`, 4 nodes | scores and leak of all fourteen windows of `prodw` | after 62284674 (afterok) |
+| 62287913 | `nn_xkernel.sh`, 1 node | multi-tracer kernel of the four wide windows | after 62284674 (afterok) |
+
+If 62284674 fails, the two others never start (`afterok`): cancel them, find the cause in
+`logs/spx_nnp-62284674*.out`, and resubmit with the lines in the headers of the three scripts.
+
+**1. Check the master and the queue, restart the watcher** (background command; it ends when the jobs do):
+
+    ssh -O check nersc-ctrl                       # if it is gone, the user runs: ssh -fN nersc-ctrl
+    ssh nersc 'squeue --me; sacct -j 62284674,62287912,62287913 -X -o jobid,jobname,state,start,elapsed'
+    while true; do out=$(ssh nersc 'sacct -j 62284674,62287912,62287913 -X -n -o jobid,state,elapsed' 2>/dev/null); \
+      n=$(echo "$out" | grep -c "PENDING\|RUNNING\|COMPLETING\|REQUEUED"); \
+      if [ -n "$out" ] && [ "$n" = 0 ]; then echo "$out"; break; fi; \
+      if echo "$out" | grep -q "62284674.*\(FAILED\|TIMEOUT\|CANCELLED\|NODE_FAIL\|OUT_OF_ME\)"; then echo "$out"; break; fi; \
+      sleep 300; done
+
+**2. When the three jobs are done** (agreed with the user; none of this uses the test area):
+
+    # training: all twelve runs finished, validation scores
+    ssh nersc 'bash -lc "cd \$PROJ_DIR/SphereXPump && tail -30 logs/spx_nnp-62284674.out | cut -c1-220; grep -L wrote logs/spx_nnxk-62287913_z*.out"'
+    # small result files; the files of prodw go to their own directory, the fifteen of prod stay as the record
+    mkdir -p reports/nn_prod/data/bandeval_w
+    scp 'nersc:/pscratch/sd/a/anze/spherex_ls/nn/prodw/runs/bandeval_z*_prod.json' reports/nn_prod/data/bandeval_w/
+    scp 'nersc:/pscratch/sd/a/anze/spherex_ls/nn/prodw/runs/xkern/xkernel_fit_z1[2468]00.npz' reports/nn_prod/data/xkern/
+    python scripts/make_prod_plot.py reports/nn_prod/data/bandeval_w <figure directory>     # scores and leak, 14 windows
+    python scripts/make_xkernel_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures  # see the header for the arguments
+    python -m spherexpump.nn.response reports/nn_prod/data/xkern --splits train,val         # alpha and corrected response
+    python scripts/make_response_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures
+
+`make_prod_plot.py` writes `prod_01_scores.png` and `prod_02_leak.png`: give it a directory or rename the output so
+that the figures of the fifteen narrow windows in `reports/nn_prod/figures/` are not overwritten. The response and
+kernel scripts read every `xkernel_fit_z*.npz` of the directory, so they redo the ten narrow windows together with the
+four wide ones; check that alpha does not move (-1.61 +- 0.14 training area, anchor = penalised narrow maps of
+z0 <= 0.9, which the new files do not change). Then: section for the wide windows in `reports/nn_prod/report.md`,
+`NN_TODO.md` and this file brought up to date, memory file updated, and the new runs copied to project storage (as
+for `prod`: per run `config.json`, `final.json`, `history.json`, `model.pt`, `best_params.npy`, and the set files, to
+`$PROJ_DIR/SphereXPump_data/nn_prodw/`; rsync line in section 3).
+
+**3. Not to be started without the user:** the smooth model of the response and the sigma_8 fit (plan only);
+whole-sky maps (`sky.py apply`), which wait for the user's choice of the map per window; anything on the test area.
+
+**Questions open for the user** (`docs/SIGMA8_PLAN.md`, section 7): far tail of the response free or zero beyond
+z0 + 1; prior on the scale of the LRG and BGS points; which map per window, with or without the penalty.
+
+**Code on NERSC:** the checkout `$PROJ_DIR/SphereXPump` is at c959e77 (the queued jobs run from it); the bare
+repository has the later commits, which change only `scripts/make_prod_plot.py` and documentation. Pull the checkout
+when no job is running from it.
 
 **2026-11-26: the SPHEREx cubes are now read from `/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`**
 (`config.SPHEREX_ROOT`); the copy on the other user's scratch is gone. The new files reproduce the cached spectra of the

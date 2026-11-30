@@ -97,7 +97,8 @@ Still open:
 
 ## In flight (updated 2026-11-30)
 
-Recovery notes: `docs/NN_STATE.md`.
+Recovery notes: `docs/NN_STATE.md`; section 0 there is the handoff of 2026-11-30 (jobs waited for, watcher, steps
+when they finish).
 
 **Second round, 2026-11-30 (user's comments on the production report):**
 
