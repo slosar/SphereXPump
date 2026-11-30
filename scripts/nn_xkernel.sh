@@ -9,6 +9,9 @@
 source scripts/nn_env.sh
 NAME=${NAME:-prodw}; RUNS=${RUNS:-lam0ft_s0,lam3ft_s0}; OUT=${OUT:-xkern}
 NGPU=$((4 * SLURM_JOB_NUM_NODES)); k=0
+[ -e $PSCRATCH/spherex_ls/nn/$NAME/runs/$OUT/windows_QSO.npz ] || \
+  srun --exact -N 1 -n 1 --gpus-per-task=1 -c 32 $PYNN -u -m spherexpump.nn.xkernel --name $NAME --prep 1 --sigw ${SIGW:-0.05} --out $OUT --nproc 24 \
+    > logs/spx_nnxk-${SLURM_JOB_ID}_prep.out 2>&1 || exit 1
 for z in ${WINDOWS:?}; do
   srun --exact -n 1 --gpus-per-task=1 -c 32 $PYNN -u -m spherexpump.nn.xkernel --name $NAME --z0 $z --runs $RUNS \
     --sigw ${SIGW:-0.05} --splits ${SPLITS:-train,val} --out $OUT > logs/spx_nnxk-${SLURM_JOB_ID}_z${z}.out 2>&1 &

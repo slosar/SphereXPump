@@ -1,6 +1,7 @@
 """Redshift response of the trained maps on one coarse grid of Gaussian redshift windows shared by all
 DESI tracers, and the tracers against each other (one GPU):
 
+    python -m spherexpump.nn.xkernel --name prodw --prep 1                        # window maps, once per set (CPU)
     python -m spherexpump.nn.xkernel --name prodw --z0 1.2 --runs lam0ft_s0,lam3ft_s0
     python -m spherexpump.nn.xkernel --name prodw --z0 1.2 --fit <directory with xkernel_<ztag>.npz>
 
@@ -164,6 +165,24 @@ def responses(F, sp="train", bn="all", jk=False):
     return out
 
 
+# ------------------------------------------------------------------ window maps (CPU, once per set)
+def window_file(root, out, tracer):
+    return os.path.join(root, "runs", out, f"windows_{tracer}.npz")
+
+
+def prep(a):
+    """The window maps of every tracer on the blocks of the set: the same for all maps, so made once."""
+    root = N.root(a.name)
+    bb = np.load(os.path.join(root, "blocks.npz"))["b"]
+    os.makedirs(os.path.join(root, "runs", a.out), exist_ok=True)
+    for tr, (zlo, zhi) in TRACERS.items():
+        zc = centres(zlo, zhi, a.sigw, a.zmax)
+        D, D2, R, sl, cat = K.window_maps(bb, tr, zlo, zhi, a.sigw, 1.0, a.nproc, zc=zc)
+        np.savez(window_file(root, a.out, tr), zc=zc, sigw=a.sigw, D=D, D2=D2, R=R, cat_row=cat[0], cat_z=cat[1], cat_w=cat[2],
+                 fine_edges=sl["fine_edges"], fine_n=sl["fine_n"])
+        print("wrote", window_file(root, a.out, tr), flush=True)
+
+
 # ------------------------------------------------------------------ sums over modes (GPU)
 def run(a):
     import healpy as hp
@@ -193,8 +212,11 @@ def run(a):
     names, ref, sl_tr, sl_z, ok, ngal, rbars, cats, bases, ones = [], [], [], [], [], [], [], [], [], []
     out = {}
     for it, tr in enumerate(tracers):
-        zlo, zhi = TRACERS[tr]
-        D, D2, R, sl, cat = K.window_maps(bb, tr, zlo, zhi, a.sigw, a.z0, a.nproc, info.get("sigma_z", N.SIGMA_Z), zc=zcs[it])
+        w = np.load(window_file(root, a.out, tr))
+        D, D2, R, cat = w["D"], w["D2"], w["R"], (w["cat_row"], w["cat_z"], w["cat_w"])
+        if len(w["zc"]) != len(zcs[it]) or not np.allclose(w["zc"], zcs[it]) or D.shape[1] != NB:
+            raise SystemExit(f"{window_file(root, a.out, tr)} was made for other windows or blocks: run --prep again")
+        sl = dict(fine_edges=w["fine_edges"], fine_n=w["fine_n"])
         rall = R.sum(0, dtype=np.float64)
         cover = rall > 0
         comp = np.bincount(bb >> 4, rall, hp.nside2npix(512))[bb >> 4] / 16.0 / rall[cover].mean()
@@ -265,8 +287,11 @@ def main():
     ap.add_argument("--out", default="xkern", help="subdirectory of runs/ for the output")
     ap.add_argument("--nproc", type=int, default=16)
     ap.add_argument("--fit", default="", help="only fit: directory with xkernel_<ztag>.npz (no GPU needed)")
+    ap.add_argument("--prep", type=int, default=0, help="1: only make the window maps of the tracers (no GPU needed), once per set")
     a = ap.parse_args()
-    if a.fit:
+    if a.prep:
+        prep(a)
+    elif a.fit:
         fit(a.fit, N.ztag(a.z0))
     else:
         run(a)
