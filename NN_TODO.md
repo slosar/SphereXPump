@@ -141,6 +141,12 @@ Recovery notes: `docs/NN_STATE.md`.
   0.8 have a negative lobe 0.7 above z0.
 - To do when the wide windows are trained: `python -m spherexpump.nn.response` and `make_response_plot.py` on all
   fourteen fits.
+- User, 2026-11-30: accept the error of alpha (inflated, -1.43 +- 0.36), keep the test area for the final maps.
+  Next question of the user: how to carry the uncertainty of the response into sigma_8. First numbers (penalised
+  maps, training area, the factor int R W_cmb w / sqrt(int R^2 w) on linear scales): magnification left in would
+  shift it by 12 to 25%; the error of alpha by 3 to 6.5% (1.4 to 2.6% if R is set to zero beyond z0 + 1); the noise
+  of the response 4 to 6% per map (3 to 4.5%); the smoothing of the response by the grid windows biases
+  sqrt(int R^2) by 4 to 8%. Proposal sent to the user; nothing implemented.
 - Open: why alpha differs between the training and validation areas (2.8 sigma; the test area could decide); the size
   of the LRG and BGS self-term below z = 0.9 (two-component fit over the bands?); magnification of the LRG windows;
   the negative lobe 0.7 above z0; whether the targets should use the cross-calibrated ELG bias.
