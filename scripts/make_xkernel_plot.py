@@ -5,8 +5,8 @@
         [lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3] [train|val] [lin|all]
 
 Per window of the production set and per map: the response to matter per unit redshift, averaged over the
-selection of each grid window (sigma 0.05, centres 0.1 apart), from the bands below k = 0.15 h/Mpc ("lin"; a
-window without such a band uses all bands) or from all bands of the loss. Estimators (xkernel.py): BGS, LRG and
+selection of each grid window (sigma 0.05, centres 0.1 apart), from the bands below k = 0.15 h/Mpc at the
+redshift of the grid window ("lin") or from all bands of the loss. Estimators (xkernel.py): BGS, LRG and
 quasars through their own noise-subtracted auto-spectrum; the ELGs through their cross-spectrum with the
 quasars, which needs neither the ELG shot noise nor the ELG bias. Where tracers overlap, the line is their mean
 weighted with the inverse jackknife variance. A panel is scaled so that the Gaussian fitted to the unpenalised
@@ -46,7 +46,8 @@ def jk(x):
 
 
 def legs(F, sp, bn):
-    """Per tracer: z, response [nmaps, n], jackknife samples [ncell, nmaps, n], with the estimator of HOW."""
+    """Per tracer: z, response [nmaps, n] per unit rms of the map (over the same bands, on the footprint of the
+    tracer), jackknife samples [ncell, nmaps, n], with the estimator of HOW."""
     tr = [str(x) for x in F["tracers"]]
     R, J = XK.responses(F, sp, bn), XK.responses(F, sp, bn, jk=True)
     out = {}
@@ -54,7 +55,8 @@ def legs(F, sp, bn):
         how = HOW[name]
         how = f"X{tr.index(how[1:])}" if how.startswith("X") else how
         m = (F["sl_tr"] == t) & F["ok"] & np.isfinite(R[how][0])
-        out[name] = (F["sl_z"][m], R[how][:, m], J[how][:, :, m])
+        rms, rms_j = np.sqrt(F[f"{sp}_{bn}_mm"][:, m]), np.sqrt(F[f"{sp}_{bn}_mm_jk"][:, :, m].astype(np.float64))    # of each map
+        out[name] = (F["sl_z"][m], R[how][:, m] / rms, J[how][:, :, m] / rms_j)
     return out
 
 
@@ -88,7 +90,7 @@ def main():
     for n, f in enumerate(files):
         F, ax = np.load(f), axs.ravel()[n]
         z0, sig = float(F["z0"]), float(F["sigma_z"])
-        bn = bands if f"{split}_{bands}_c" in F.files else "all"
+        bn = bands
         maps = [str(x) for x in F["maps"]]
         idx = [maps.index(r) for r, _ in pairs]
         L = legs(F, split, bn)
@@ -113,7 +115,7 @@ def main():
         zf = np.linspace(0, 3.0, 400)
         ax.plot(zf, np.exp(-0.5 * ((zf - z0) / sg) ** 2), color=INK2, lw=1.0, ls=(0, (4, 2)), zorder=1)
         ax.axhline(0, color=INK2, lw=0.6)
-        ax.set_title(f"z0 = {z0:.1f}, σ_z = {sig:.2f}" + ("" if bn == bands else f"  ({bn} bands)"), loc="left")
+        ax.set_title(f"z0 = {z0:.1f}, σ_z = {sig:.2f}", loc="left")
         ax.set_xlim(0, min(3.0, max(1.6, z0 + 1.2, z0 + 3.2 * sig)))
         ax.set_ylim(-0.45, 1.45)
     h = [plt.Line2D([], [], color=SER[c], lw=1.6, label=lab) for c, (_, lab) in enumerate(pairs)]
@@ -124,7 +126,7 @@ def main():
         ax.set_xlabel("redshift")
     for ax in axs[:, 0]:
         ax.set_ylabel("response to matter per unit z (scaled)")
-    what = "k < 0.15 h/Mpc" if bands == "lin" else "all bands of the loss"
+    what = "k < 0.15 h/Mpc at each redshift" if bands == "lin" else "all bands of the loss"
     fig.suptitle(f"Response of the production maps to matter against redshift, {'validation' if split == 'val' else 'training'} area, {what}; "
                  "grid windows of σ = 0.05; errors: jackknife over cells", fontsize=9.5, x=0.01, ha="left")
     os.makedirs(outdir, exist_ok=True)

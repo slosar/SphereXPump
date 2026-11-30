@@ -39,7 +39,11 @@ each other: b_T / b_T' = X I(T', T') / (S_T' I(T, T')), and the white part of th
 units of its Poisson shot noise, (C_T - X^2 I(T,T) I(T',T') / (S_T' I(T,T')^2)) / (C_T - S_T).
 
 `--fit` writes xkernel_fit_<ztag>.npz with these ingredients and their delete-one-cell jackknife samples
-(NSIDE-8 cells), for all bands and for the bands below 0.375 lmax (k < 0.15 h/Mpc at the window)."""
+(NSIDE-8 cells), for two sets of bands: "all" (30 <= l <= lmax of the map) and "lin", per grid window the
+bands with l <= 0.15 h/Mpc x chi(z_j), where the tracers at z_j follow the same linear field (at least the
+first band). In "all" the ELGs fall short: their cross-spectrum with the LRGs and with the maps is below
+the linear expectation at k > 0.15 h/Mpc. mm is the auto-spectrum of each map on the footprint of the
+tracer over the same bands (to express a response per unit rms of the map)."""
 import argparse
 import json
 import os
@@ -51,6 +55,7 @@ from . import kernel as K
 
 TRACERS = {"BGS_BRIGHT": (0.0, 0.5), "LRG": (0.4, 1.1), "ELG_LOPnotqso": (0.8, 1.6), "QSO": (0.8, 3.5)}
 SPLITS = K.SPLITS
+KMAX_LIN = 0.15          # h / Mpc: "lin" keeps, for every grid window, the bands with l <= KMAX_LIN x chi(z of the window)
 KEYS = ("C", "S", "X", "c", "mm")
 
 
@@ -98,34 +103,35 @@ def fit(run_dir, zt):
             if len(k):
                 partner[t2, j] = k[0]
     edges, nmodes = d["edges"], d["nmodes"]
-    lcut = 0.375 * int(d["lmax"])
-    bsets = {"all": np.arange(len(nmodes)), "lin": np.flatnonzero(edges[1:] <= lcut + 1)}
+    from astropy.cosmology import Planck18
+    lcut = KMAX_LIN * Planck18.comoving_distance(sl_z).value * Planck18.h                  # per window of the grid
+    lin = edges[1:, None] <= lcut[None] + 1                                              # [nb, ns]
+    lin[0] = True                                                                        # at least the first band
+    bsets = {"all": np.ones_like(lin), "lin": lin}
     out = dict(tracers=np.array(tracers), maps=np.array(maps), sl_tr=sl_tr, sl_z=sl_z, ok=ok, sigw=sigw, ngal=d["ngal"],
-               I=overlaps(d, sl_tr, sl_z, sigw, nt), lmax=int(d["lmax"]), lcut=lcut, z0=float(d["z0"]), sigma_z=float(d["sigma_z"]))
+               I=overlaps(d, sl_tr, sl_z, sigw, nt), lmax=int(d["lmax"]), lcut=lcut, lin_nbands=lin.sum(0), edges=edges,
+               z0=float(d["z0"]), sigma_z=float(d["sigma_z"]))
+    f = nmodes / (4 * np.pi)
+    fmj = fm[:, sl_tr]                                                                   # the map on the footprint of the tracer of window j
 
-    def one(M, X, Q, b):
-        Cm, f = M[b].sum(0), nmodes[b].sum() / (4 * np.pi)
+    def one(M, X, Q, mask):
         W = X[ns:ns + nt * nt].reshape(nt, nt)
-        Wss = W[np.ix_(sl_tr, sl_tr)]
-        Cn = Cm[np.ix_(fs, fs)] / Wss
-        C = np.diag(Cn).copy()
-        S = C - np.diag(Q) * f / np.diag(Wss)
+        Wd = W[sl_tr, sl_tr]
+        sm = lambda a: (a * mask).sum(0)                                                 # sum over the bands of each window
+        C = sm(M[:, fs, fs]) / Wd
+        S = C - sm(np.diag(Q)[None] * f[:, None]) / Wd
         Xr = np.full((nt, ns), np.nan)
         for t2 in range(nt):
             j = np.flatnonzero(partner[t2] >= 0)
-            Xr[t2, j] = Cn[partner[t2, j], j]
-        c, mm = np.zeros((len(maps), ns)), np.zeros((len(maps), nt))
-        for i in range(len(maps)):
-            c[i] = Cm[fm[i][sl_tr], fs] / np.diag(Wss)
-            mm[i] = Cm[fm[i], fm[i]] / np.diag(W)
+            Xr[t2, j] = sm(M[:, fs[partner[t2]], fs])[j] / W[t2, sl_tr[j]]
+        c = np.array([sm(M[:, fmj[i], fs]) / Wd for i in range(len(maps))])
+        mm = np.array([sm(M[:, fmj[i], fmj[i]]) / Wd for i in range(len(maps))])
         return dict(C=C, S=S, X=Xr, c=c, mm=mm)
 
     for sp in [x for x in SPLITS if x + "_G" in d.files]:
         s = K.Sums(path, sp)
         Q, Qc = d[sp + "_Q"], d[sp + "_Qc"]
         for bn, b in bsets.items():
-            if not len(b):
-                continue
             res = [one(M, X, Q if n == 0 else Q - Qc[n - 1], b) for n, (M, X) in enumerate(s.samples())]
             for k in KEYS:
                 out[f"{sp}_{bn}_{k}"] = res[0][k]
