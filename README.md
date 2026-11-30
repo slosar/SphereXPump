@@ -43,6 +43,8 @@ catalogue.
 - Method, data format, options: `docs/NN.md`.
 - State, all tests so far and the plan: `docs/STATUS.md`. How to pick the work up again:
   `docs/NN_STATE.md`. Open items and jobs in flight: `NN_TODO.md`.
+- Plan for sigma_8 from the maps and CMB lensing, and for the uncertainty of the redshift response:
+  `docs/SIGMA8_PLAN.md`.
 - Results: `reports/nn_z0500/report.md` (DESI LRG at z = 0.5, with checks on LRG at z = 0.8 and
   BGS Bright at z = 0.3): correlation with the target, redshift kernel from fine DESI slices,
   cross-correlation with Planck lensing, bias of the DESI tracers, architecture tests, the

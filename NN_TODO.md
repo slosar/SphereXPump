@@ -147,6 +147,10 @@ Recovery notes: `docs/NN_STATE.md`.
   shift it by 12 to 25%; the error of alpha by 3 to 6.5% (1.4 to 2.6% if R is set to zero beyond z0 + 1); the noise
   of the response 4 to 6% per map (3 to 4.5%); the smoothing of the response by the grid windows biases
   sqrt(int R^2) by 4 to 8%. Proposal sent to the user; nothing implemented.
+- **Plan for sigma_8 and for carrying the uncertainty of the response into it: `docs/SIGMA8_PLAN.md`** (agreed with
+  the user 2026-11-30: per slice a fit of bias, sigma_8 and white noise to the lensing cross-spectrum and the
+  auto-spectrum; the response as a smooth curve, Gaussian core plus a broad component; the error of the fit enlarged
+  by the spread over realisations of the response). Not implemented.
 - Open: why alpha differs between the training and validation areas (2.8 sigma; the test area could decide); the size
   of the LRG and BGS self-term below z = 0.9 (two-component fit over the bands?); magnification of the LRG windows;
   the negative lobe 0.7 above z0; whether the targets should use the cross-calibrated ELG bias.
