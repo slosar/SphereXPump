@@ -8,8 +8,9 @@ Per window of the production set and per map: the response to matter per unit re
 selection of each grid window (sigma 0.05, centres 0.1 apart), from the bands below k = 0.15 h/Mpc at the
 redshift of the grid window ("lin") or from all bands of the loss. Estimators (xkernel.py): BGS, LRG and
 quasars through their own noise-subtracted auto-spectrum; the ELGs through their cross-spectrum with the
-quasars, which needs neither the ELG shot noise nor the ELG bias. Where tracers overlap, the line is their mean
-weighted with the inverse jackknife variance. A panel is scaled so that the Gaussian fitted to the unpenalised
+quasars, which needs neither the ELG shot noise nor the ELG bias. The line is the mean of the tracers at each
+redshift weighted with the inverse jackknife variance, without the LRGs where ELGs or quasars exist (z >= 0.9):
+the maps contain the LRGs themselves, so the LRG points are upper limits. A panel is scaled so that the Gaussian fitted to the unpenalised
 map (the window of the target convolved with the grid window) has height 1. The quasars (and ELGs) far above a
 window show a negative floor of the size expected from their magnification by the matter in the window; it is
 part of what is plotted (summary: "far_mean"). Writes prod_04_response_<split>.png,
@@ -64,15 +65,20 @@ def legs(F, sp, bn):
 
 def combine(L):
     """One value per grid redshift: the mean over the tracers weighted with the inverse jackknife variance of the
-    first map. Returns z, R [nmaps, nz], samples [ncell, nmaps, nz]."""
+    first map. Where ELG or quasar windows exist, the LRG windows are left out: the maps are partly made of the
+    LRGs themselves, which adds shot noise to their cross-spectrum (the LRG points lie 7 to 50% above the others
+    at z = 0.9 and 1.0), while ELGs and quasars are not seen individually (their two estimates agree).
+    Returns z, R [nmaps, nz], samples [ncell, nmaps, nz]."""
+    clean = np.round(np.concatenate([L[t][0] for t in ("ELG_LOPnotqso", "QSO") if t in L]), 3)
     zs = np.unique(np.round(np.concatenate([v[0] for v in L.values()]), 3))
     nm, nc = next(iter(L.values()))[1].shape[0], next(iter(L.values()))[2].shape[0]
     R, J, W = np.zeros((nm, len(zs))), np.zeros((nc, nm, len(zs))), np.zeros(len(zs))
-    for z, r, j in L.values():
-        i = np.searchsorted(zs, np.round(z, 3))
-        w = 1.0 / np.maximum(jk(j[:, 0]), 1e-300) ** 2
-        R[:, i] += w * r
-        J[:, :, i] += w * j
+    for name, (z, r, j) in L.items():
+        use = ~np.isin(np.round(z, 3), clean) if name == "LRG" else np.ones(len(z), bool)
+        i = np.searchsorted(zs, np.round(z[use], 3))
+        w = 1.0 / np.maximum(jk(j[:, 0][:, use]), 1e-300) ** 2
+        R[:, i] += w * r[:, use]
+        J[:, :, i] += w * j[:, :, use]
         W[i] += w
     return zs, R / W, J / W
 

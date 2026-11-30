@@ -135,6 +135,89 @@ Not understood: why the maps for z0 ≥ 1.2 respond negatively to LRGs at z = 0.
 which includes these windows, does not remove this. The leak into a window is measured against the
 combined target of that window, the kernel against one tracer, so the two need not vanish together.
 
+## Second round (2026-11-30): response to matter from all four tracers
+
+The user's comments on the figure above: the LRG and ELG parts of a kernel do not join (at z0 = 1.0 the ELG part
+is a factor of a few low); quasars are needed above z = 1.5; ELG and quasar slices should be wider. Code:
+`spherexpump/nn/xkernel.py`, `scripts/nn_xkernel.sh`, `scripts/make_xkernel_plot.py`.
+
+**What was wrong with the figure above.** Three things, found on the stored sums and on new measurements:
+
+1. The estimator without noise subtraction (K0) is damped by the signal fraction of the slices, 0.3 to 0.5 for
+   LRGs and 0.1 to 0.2 for ELGs. That is most of the step.
+2. The estimator with Poisson subtraction (K1) cannot be used for the ELGs: summed over the slices, the
+   subtracted matrix has a negative eigenvalue along the uniform direction (z0 = 1.0, training area). The ELG
+   counts summed over redshift scatter less than Poisson.
+3. The ELG bias from the auto-spectra (`desi_bias.json`) is too high at z = 0.9 to 1.0 (next paragraph).
+
+**The tracers against each other.** All four tracers were put on the same Gaussian redshift windows (σ = 0.05,
+centres 0.1 apart: BGS 0.1 to 0.4, LRG 0.5 to 1.0, ELG 0.9 to 1.5, quasars 0.9 to 2.9). A cross-spectrum of two
+different catalogues has no shot noise. The bias ratio from the cross-spectrum, with the noise-subtracted
+auto-spectrum of the partner, against the ratio of the stored biases (training area, l ≤ 918):
+
+| ratio | z | k < 0.15 h/Mpc | all bands (k < 0.4 h/Mpc at z0 = 1.0) | from the auto-spectra |
+|---|---|---|---|---|
+| ELG / LRG | 0.9 | 0.424 ± 0.011 | 0.324 ± 0.010 | 0.504 |
+| ELG / LRG | 1.0 | 0.447 ± 0.012 | 0.373 ± 0.011 | 0.528 |
+| ELG / quasars | 0.9 | 0.558 ± 0.051 | 0.495 ± 0.055 | 0.683 |
+| ELG / quasars | 1.0 | 0.571 ± 0.045 | 0.614 ± 0.064 | 0.683 |
+| ELG / quasars | 1.1 to 1.5 (mean) | 0.662 ± 0.018 | 0.656 ± 0.022 | 0.696 |
+| quasars / LRG | 0.9 | 0.768 ± 0.025 | 0.771 ± 0.022 | 0.738 |
+| quasars / LRG | 1.0 | 0.780 ± 0.028 | 0.779 ± 0.024 | 0.773 |
+
+- LRGs and quasars agree with their stored biases.
+- On linear scales the ELG bias at z = 0.9 and 1.0 is 15 to 18% below the stored value, against both partners.
+  From 1.1 to 1.5 it is 5 ± 3% below. A possible cause is excess power from imaging systematics in the ELG
+  auto-spectrum at 0.8 < z < 1.1, which would raise a bias fitted to it (DESI left this bin out of its
+  full-shape fits for that reason, as far as I remember; not looked up).
+- Up to k = 0.4 h/Mpc the ELG × LRG cross-spectrum is a further 20% lower: ELGs and LRGs do not follow the
+  same field on those scales.
+- For the targets this matters little. The weight of a galaxy is W b / Σ b² n̄; with the ELG bias 16% lower the
+  response of the z0 = 1.0 target to matter changes by 4% where LRGs and ELGs overlap, and nowhere in shape
+  where only ELGs and quasars are left. The targets were not rebuilt.
+
+![tracers](figures/prod_05_tracers.png)
+
+**Response of the maps.** For a map m and window j of tracer T, in the Limber approximation, the response to
+matter per unit redshift averaged over the selection of the window is b_T <m t> I / S (S: noise-subtracted
+auto-spectrum of the window, I: integral of the squared selection), or, through a partner tracer T' on the same
+window, b_T' <m t> I' / <t t'> with no shot noise anywhere. Used here: BGS, LRG and quasars with their own
+auto-spectrum; ELGs through the quasars, which needs neither the ELG noise nor the ELG bias. Bands: for every
+grid window those with l ≤ 0.15 h/Mpc × χ(z). Each map is divided by its rms over the same bands. A panel is
+scaled so that the Gaussian fitted to the unpenalised map has height 1.
+
+![response](figures/prod_04_response_train.png)
+
+Training area. Validation: `figures/prod_04_response_val.png`. All bands of the loss:
+`figures/prod_04_response_train_all.png`. Numbers: `data/xkern/xkernel_summary_<split>.json`.
+
+- **The parts join.** ELGs through the quasars and the quasars themselves agree in all windows (z0 = 1.0 map at
+  z = 0.9, 1.0, 1.1: 0.76, 0.71, 0.59 against 0.77, 0.73, 0.62, errors 0.04 to 0.06).
+- **The LRG points are upper limits.** At z = 0.9 and 1.0 they lie above the other two: 0.82 and 0.91 for the
+  z0 = 1.0 map, 0.94 and 0.72 against 0.78 and 0.47 for the z0 = 0.9 map (errors 0.01 to 0.02). The excess grows
+  with the shot noise of the LRG window (noise over signal 0.40 at z = 0.9, 0.74 at 1.0). The reading: the maps
+  are partly made of the LRGs themselves, and that part adds the shot noise of the catalogue to the cross-spectrum.
+  ELGs and quasars are not seen individually. The line in the figure leaves the LRGs out where ELGs or quasars
+  exist. Below z = 0.9 there is no second tracer, so the size of the excess there is not known.
+- **The penalty removes the shoulders.** Sum over the grid windows outside 2σ of the window and up to 0.5 away,
+  in units of the peak: 0.12 to 0.51 without penalty for z0 = 0.4 to 0.9 and 0.75 at 1.0; with penalty −0.02 to
+  0.12 (0.37 at z0 = 0.4). The sum inside 2σ, 2.2 to 3.0 without penalty, falls by 2 to 9%.
+- **A negative floor against the quasars.** Above the window, more than 0.5 away, the maps of z0 = 0.4 to 0.9
+  show −0.03 to −0.05 ± 0.005 of the peak, in every quasar window out to z = 2.9 (validation: −0.01 to −0.03
+  ± 0.015). For the two maps looked at band by band (z0 = 0.5 and 0.7) the correlation with the quasars above
+  z = 2 is negative in every band. This is the sign and size expected from magnification: matter in the
+  window lowers the counts of background quasars when their number counts are shallow. A Limber estimate for
+  z0 = 0.5 and quasars at z = 2 gives 0.14 (5s − 2) / b_Q of the peak: −0.055 for a count slope s = 0.2 and
+  −0.08 for s = 0.1, with b_Q = 2.6. The estimate was made by hand and the slope of the DESI quasars was not
+  looked up, so this is a likely explanation, not a measurement. If it holds, the floor is not a response of
+  the maps to matter at z = 2.
+- The same effect could explain the negative response of the z0 ≥ 1.2 maps to LRGs at z = 0.6 to 0.95 found
+  above: the high-redshift targets are made of ELGs and quasars, whose counts are lowered behind foreground
+  matter, and a network trained to follow such a target gains by responding negatively to the foreground it sees.
+  Not tested.
+- With all bands the ELG points fall below the quasar points near the window (z0 = 1.0 at z = 1.0: 0.60 ± 0.03
+  against 0.88 ± 0.08), in line with the lower ELG × LRG cross-spectrum on those scales.
+
 ## Checks
 
 **Penalised run from a random start.** First form of the production runs, windows 0.5, 1.1 and 1.5 (runs
