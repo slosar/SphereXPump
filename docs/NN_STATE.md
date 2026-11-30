@@ -85,6 +85,16 @@ figures of the report are made from that directory alone.
 Not copied anywhere else: the v1 product and the spectra cache (too large; the user has not
 decided on a copy to project storage).
 
+**CMB lensing (2026-11-30, `spherexpump/nn/kappa.py`, `scripts/nn_kappa.sh`).** ACT DR6 (release v1, `baseline`,
+`/global/cfs/cdirs/act/www/dr6_lensing_v1`) and Planck PR4 (`$CFS/cmb/data/planck2020/PR4_lensing`, simulation inputs
+in the FFP10 files) are prepared in one form in `$PSCRATCH/spherex_ls/kappa/<act_dr6|planck_pr4>/`: `kappa_alm.npy`
+(equatorial, l <= 2048), `mask.npy` (NSIDE 2048 NESTED; use > 0.99 for ACT, > 0.9 for Planck), `sims/rec_NNNN.npy` and
+`sims/inp_NNNN.npy` (400 and 480 pairs, complex64), 13 and 17 GB. On scratch only: remaking takes 20 minutes
+(`sbatch scripts/nn_kappa.sh`). Every analysis has to measure its transfer function per band from the simulation
+pairs with its own mask (`kappa.transfer`): 1.00 for ACT, but 0.91 for Planck on the equatorial overlap with DESI
+(0.98 over the whole Planck mask). ACT x Planck is not a clean check: the two reconstructions share CMB modes and
+their cross-spectrum has a noise term.
+
 ## 4. The chain, in order
 
     cd $PROJ_DIR/SphereXPump

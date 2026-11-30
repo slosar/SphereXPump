@@ -121,6 +121,15 @@ Recovery notes: `docs/NN_STATE.md`.
 - When the three jobs are back: `scp` the `bandeval_*_prod.json` of `prodw/runs` and the four new
   `xkernel_fit_*.npz`, `make_prod_plot.py` and `make_xkernel_plot.py`, report section for the wide windows, backup
   of the new runs to `$PROJ_DIR/SphereXPump_data/`.
+- Done (user, 2026-11-30: prepare ACT DR6 for the cross-correlations): `spherexpump/nn/kappa.py`, jobs 62289175
+  (ACT), 62290208 (Planck), 62291067 (check), 62291151 (transfer functions on the whole masks). Check on the z0 = 0.5
+  penalised map, training and validation areas inside both masks (2,861 deg2; inside the ACT mask 3,024 of 9,086 deg2):
+  C^{kappa m} at 11.9 sigma with ACT and 8.6 sigma with Planck (Gaussian errors), amplitude of ACT with Planck as
+  template 1.04. Result file: `$PSCRATCH/spherex_ls/kappa/act_dr6/check_prodw_z0500_lam3ft_s0.json`.
+- Plan of the user for after the runs are settled: all target maps against Planck and ACT DR6 in cross and against
+  themselves in auto, for sigma_8; white noise of the auto-spectra a free parameter, quoted as an effective number
+  density. Needs: whole-sky maps (`sky.py apply`; most of the ACT footprint is outside the DESI area), the response
+  R(z) with its tails, magnification, a model of the auto-spectrum.
 - Open: slope of the number counts of the DESI quasars and ELGs (to turn the magnification estimate into a number);
   the size of the LRG self-term below z = 0.9; whether the targets should use the cross-calibrated ELG bias.
 
