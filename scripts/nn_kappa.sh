@@ -13,7 +13,7 @@ if [[ $WHAT == *prep* ]]; then
   $PY -u -m spherexpump.nn.kappa prep --source act_dr6 --nsim ${NSIM_ACT:-400} --nproc 48 > logs/spx_kappa-${SLURM_JOB_ID}_act.out 2>&1 &
   $PY -u -m spherexpump.nn.kappa prep --source planck_pr4 --nsim ${NSIM_PR4:-480} --nproc 72 > logs/spx_kappa-${SLURM_JOB_ID}_pr4.out 2>&1 &
   wait
-  tail -2 logs/spx_kappa-${SLURM_JOB_ID}_act.out logs/spx_kappa-${SLURM_JOB_ID}_pr4.out
+  tail -n 2 logs/spx_kappa-${SLURM_JOB_ID}_act.out logs/spx_kappa-${SLURM_JOB_ID}_pr4.out
 fi
 if [[ $WHAT == *check* ]]; then
   export OMP_NUM_THREADS=128
