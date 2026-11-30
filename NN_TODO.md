@@ -118,6 +118,14 @@ Recovery notes: `docs/NN_STATE.md`.
   ELG bias from the cross-spectra 15 to 18% below the stored value at z = 0.9 to 1.0; the three tracers give one
   continuous response on linear scales; LRG points are upper limits (the maps contain the LRGs themselves); a
   negative floor against quasars far above the window, of the size expected from magnification.
+- State on 2026-11-30, 12:25 PST (after a reboot of the local machine, which only lost the watcher of the jobs): all
+  three still pending, 62284674 on priority (GPU partition full: 1,749 nodes allocated, 2 idle; 12 `gpu_regular` jobs
+  with higher priority, asking for 1,416 nodes), the other two on the dependency. `sbatch --test-only` gives the same
+  start for a new 8-node job as for a new 32-node job, so splitting the job would not bring it forward. The NERSC
+  checkout is at c959e77 (documentation only since the submission). `scripts/make_prod_plot.py` is ready for a set
+  with narrow and wide windows (a pair of windows counts as far if it is far by the rule of both: 0.2 for narrow,
+  0.7 for wide; unchanged table and figures for `prod`); put the files of `prodw` in their own directory
+  (`reports/nn_prod/data/bandeval_w/`), the fifteen of `prod` stay as the record.
 - When the three jobs are back: `scp` the `bandeval_*_prod.json` of `prodw/runs` and the four new
   `xkernel_fit_*.npz`, `make_prod_plot.py` and `make_xkernel_plot.py`, report section for the wide windows, backup
   of the new runs to `$PROJ_DIR/SphereXPump_data/`.

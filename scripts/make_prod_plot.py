@@ -27,7 +27,12 @@ plt.rcParams.update({
     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.spines.top": False,
     "axes.spines.right": False, "lines.linewidth": 1.8, "legend.frameon": False, "figure.facecolor": "white",
 })
-DZMIN = 0.2          # windows closer than this are not in the penalty
+DZMIN = 0.2          # narrow windows (sigma_z = 0.06 (1 + z0)) closer than this are not in the penalty
+DZWIDE = 0.7         # the same for the wide windows above z = 1 (sigma_z = 0.15 (1 + z0)): 2 sigma_z
+
+
+def dzmin(z0, sigma_z):
+    return DZWIDE if sigma_z > 0.1 * (1 + z0) else DZMIN
 
 
 def zof(name):
@@ -36,18 +41,23 @@ def zof(name):
 
 def load(d, runs):
     out = {}
-    for f in sorted(glob.glob(os.path.join(d, "bandeval_z*_prod.json"))):
+    files = sorted(glob.glob(os.path.join(d, "bandeval_z*_prod.json")))
+    dz = {round(J["info"]["z0"], 3): dzmin(J["info"]["z0"], J["info"]["sigma_z"]) for J in map(lambda f: json.load(open(f)), files)}
+    for f in files:
         J = json.load(open(f))
         res = next(iter(J["lmax"].values()))
         z0 = J["info"]["z0"]
         zo = np.array([zof(o) for o in res["off"]])
         w = {"z0": z0, "lmax": J["info"]["lmax"], "sigma_z": J["info"]["sigma_z"], "area_deg2": J["info"].get("area_deg2"),
              "z_off": zo.tolist(), "runs": {}}
+        # far = far by the rule of both windows of the pair (a wide window overlaps the narrow ones next to it)
+        need = np.array([max(dz[round(z0, 3)], dz.get(round(float(x), 3), DZMIN)) for x in zo])
+        w["dzmin"], w["far"] = dz[round(z0, 3)], (np.abs(zo - z0) > need - 1e-9).tolist()
         for r in runs:
             if r not in res["maps"]:
                 continue
             m = res["maps"][r]
-            far = np.abs(zo - z0) > DZMIN - 1e-9
+            far = np.array(w["far"])
             w["runs"][r] = {s: {"score": m[s]["score"], "leak": m[s]["leak"],
                                 "leak_rms_far": float(np.sqrt(np.mean(np.array(m[s]["leak"])[far] ** 2))),
                                 "leak_max_far": float(np.abs(np.array(m[s]["leak"])[far]).max())} for s in ("train", "val")}
@@ -79,7 +89,8 @@ def main():
         ax[1].axhline(0, color=INK2, lw=0.8)
     ax[0].set(xlabel="window centre z0", ylabel="correlation with the target", title="Validation score", ylim=(0, 1))
     ax[1].set(xlabel="window centre z0", ylabel="per cent", title=f"Change of the score, {label[runs[-1]] if len(runs) > 1 else ''}")
-    ax[2].set(xlabel="window centre z0", ylabel="rms over the windows with |Δz| ≥ 0.2", title="Leak into the other windows (validation)")
+    ax[2].set(xlabel="window centre z0", ylabel="rms over the far windows" if any(S[z]["dzmin"] > DZMIN for z in zs)
+              else "rms over the windows with |Δz| ≥ 0.2", title="Leak into the other windows (validation)")
     ax[2].set_ylim(0, None)
     ax[0].legend(loc="upper right")
     fig.savefig(os.path.join(outdir, "prod_01_scores.png"))
@@ -93,7 +104,8 @@ def main():
         ax.set_visible(False)
     for i, z in enumerate(zs):
         ax, w = axs.ravel()[i], S[z]
-        ax.axvspan(w["z0"] - DZMIN + 0.05, w["z0"] + DZMIN - 0.05, color="#efeee9", lw=0)     # the windows at exactly DZMIN are in the penalty
+        near = np.append(np.array(w["z_off"])[~np.array(w["far"])], w["z0"])      # the windows not counted as far
+        ax.axvspan(near.min() - 0.05, near.max() + 0.05, color="#efeee9", lw=0)
         ax.axhline(0, color=INK2, lw=0.8)
         ax.axvline(w["z0"], color=INK2, lw=0.8, ls=":")
         for k, r in enumerate(runs):
@@ -107,7 +119,7 @@ def main():
     for ax in axs[:, 0]:
         ax.set_ylabel("leak")
     fig.suptitle("Correlation of each map with the part of the other windows' targets that is orthogonal to its own target "
-                 "(validation; grey: not in the penalty)", fontsize=9.5, x=0.01, ha="left")
+                 "(validation; grey: too close to count, and not in the penalty)", fontsize=9.5, x=0.01, ha="left")
     fig.savefig(os.path.join(outdir, "prod_02_leak.png"))
     plt.close(fig)
 
