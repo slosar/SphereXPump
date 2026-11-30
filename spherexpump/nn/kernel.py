@@ -315,16 +315,16 @@ def _read(args):
     return row[keep][o].astype(np.int32), d["Z"][keep][o].astype(np.float32), d["WEIGHT"][keep][o].astype(np.float32), is_data
 
 
-def window_maps(bb, tracer, zmin, zmax, sigw, z0, nproc, sigma=N.SIGMA_Z):
+def window_maps(bb, tracer, zmin, zmax, sigw, z0, nproc, sigma=N.SIGMA_Z, zc=None):
     """D, sum of squared weights and R of every Gaussian window on the blocks, [ns, NB] float32;
     the fine histograms; and the galaxies (row, z, weight) for the shot noise of pairs of
-    windows."""
+    windows. zc: the window centres, if not those of `window_centres`."""
     from .. import config as C
     from ..parallel import log, pool_imap
     from .target import window
     global _BB
     _BB = bb
-    zc = window_centres(zmin, zmax, sigw)
+    zc = window_centres(zmin, zmax, sigw) if zc is None else np.asarray(zc, np.float64)
     ns, NB = len(zc), len(bb)
     D, D2, R = (np.zeros((ns, NB), np.float32) for _ in range(3))
     fine = zmin + DZ_FINE * np.arange(int(round((zmax - zmin) / DZ_FINE)) + 1)
