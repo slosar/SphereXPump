@@ -130,8 +130,20 @@ Recovery notes: `docs/NN_STATE.md`.
   themselves in auto, for sigma_8; white noise of the auto-spectra a free parameter, quoted as an effective number
   density. Needs: whole-sky maps (`sky.py apply`; most of the ACT footprint is outside the DESI area), the response
   R(z) with its tails, magnification, a model of the auto-spectrum.
-- Open: slope of the number counts of the DESI quasars and ELGs (to turn the magnification estimate into a number);
-  the size of the LRG self-term below z = 0.9; whether the targets should use the cross-calibrated ELG bias.
+- Decisions of the user, 2026-11-30 (magnification): ELGs are not used for the redshift response (they stay in
+  the targets); above z = 0.9 the response comes from the quasars alone; the quasar magnification is taken out with
+  one fitted coefficient, anchored on zero response far above the window for the penalised maps of z0 <= 0.9; "good
+  enough" is the standard. The magnification of a map's own sources stays in the response.
+- Done: `spherexpump/nn/response.py`, `scripts/make_response_plot.py`, section "Final response" of
+  `reports/nn_prod/report.md`. alpha = 5s - 2 = -1.61 +- 0.14 (training area), -0.73 +- 0.28 (validation), used
+  -1.43 +- 0.36. Quasar bias measured to z = 3.1 (job 62292297, `desi_bias_qso_z35.json`): the extrapolation in use
+  holds. Found on the way: the response figure normalised each map per grid window (fixed); the maps of z0 = 0.5 to
+  0.8 have a negative lobe 0.7 above z0.
+- To do when the wide windows are trained: `python -m spherexpump.nn.response` and `make_response_plot.py` on all
+  fourteen fits.
+- Open: why alpha differs between the training and validation areas (2.8 sigma; the test area could decide); the size
+  of the LRG and BGS self-term below z = 0.9 (two-component fit over the bands?); magnification of the LRG windows;
+  the negative lobe 0.7 above z0; whether the targets should use the cross-calibrated ELG bias.
 
 **Production on the set `prod`, first three windows (2026-11-26, code d62f0ef), finished:**
 

@@ -183,8 +183,10 @@ matter per unit redshift averaged over the selection of the window is b_T <m t> 
 auto-spectrum of the window, I: integral of the squared selection), or, through a partner tracer T' on the same
 window, b_T' <m t> I' / <t t'> with no shot noise anywhere. Used here: BGS, LRG and quasars with their own
 auto-spectrum; ELGs through the quasars, which needs neither the ELG noise nor the ELG bias. Bands: for every
-grid window those with l ≤ 0.15 h/Mpc × χ(z). Each map is divided by its rms over the same bands. A panel is
-scaled so that the Gaussian fitted to the unpenalised map has height 1.
+grid window those with l ≤ 0.15 h/Mpc × χ(z). Each map is divided by one number, its rms over all bands of the
+loss. A panel is scaled so that the Gaussian fitted to the unpenalised map has height 1. (A first version of this
+figure divided by the rms over the bands of each grid window, which changes with redshift and made the points far
+above a low-redshift window too small by up to a third; corrected on 2026-11-30.)
 
 ![response](figures/prod_04_response_train.png)
 
@@ -192,31 +194,88 @@ Training area. Validation: `figures/prod_04_response_val.png`. All bands of the 
 `figures/prod_04_response_train_all.png`. Numbers: `data/xkern/xkernel_summary_<split>.json`.
 
 - **The parts join.** ELGs through the quasars and the quasars themselves agree in all windows (z0 = 1.0 map at
-  z = 0.9, 1.0, 1.1: 0.76, 0.71, 0.59 against 0.77, 0.73, 0.62, errors 0.04 to 0.06).
-- **The LRG points are upper limits.** At z = 0.9 and 1.0 they lie above the other two: 0.82 and 0.91 for the
-  z0 = 1.0 map, 0.94 and 0.72 against 0.78 and 0.47 for the z0 = 0.9 map (errors 0.01 to 0.02). The excess grows
-  with the shot noise of the LRG window (noise over signal 0.40 at z = 0.9, 0.74 at 1.0). The reading: the maps
-  are partly made of the LRGs themselves, and that part adds the shot noise of the catalogue to the cross-spectrum.
-  ELGs and quasars are not seen individually. The line in the figure leaves the LRGs out where ELGs or quasars
-  exist. Below z = 0.9 there is no second tracer, so the size of the excess there is not known.
-- **The penalty removes the shoulders.** Sum over the grid windows outside 2σ of the window and up to 0.5 away,
-  in units of the peak: 0.12 to 0.51 without penalty for z0 = 0.4 to 0.9 and 0.75 at 1.0; with penalty −0.02 to
-  0.12 (0.37 at z0 = 0.4). The sum inside 2σ, 2.2 to 3.0 without penalty, falls by 2 to 9%.
-- **A negative floor against the quasars.** Above the window, more than 0.5 away, the maps of z0 = 0.4 to 0.9
-  show −0.03 to −0.05 ± 0.005 of the peak, in every quasar window out to z = 2.9 (validation: −0.01 to −0.03
-  ± 0.015). For the two maps looked at band by band (z0 = 0.5 and 0.7) the correlation with the quasars above
-  z = 2 is negative in every band. This is the sign and size expected from magnification: matter in the
-  window lowers the counts of background quasars when their number counts are shallow. A Limber estimate for
-  z0 = 0.5 and quasars at z = 2 gives 0.14 (5s − 2) / b_Q of the peak: −0.055 for a count slope s = 0.2 and
-  −0.08 for s = 0.1, with b_Q = 2.6. The estimate was made by hand and the slope of the DESI quasars was not
-  looked up, so this is a likely explanation, not a measurement. If it holds, the floor is not a response of
-  the maps to matter at z = 2.
-- The same effect could explain the negative response of the z0 ≥ 1.2 maps to LRGs at z = 0.6 to 0.95 found
-  above: the high-redshift targets are made of ELGs and quasars, whose counts are lowered behind foreground
-  matter, and a network trained to follow such a target gains by responding negatively to the foreground it sees.
-  Not tested.
-- With all bands the ELG points fall below the quasar points near the window (z0 = 1.0 at z = 1.0: 0.60 ± 0.03
-  against 0.88 ± 0.08), in line with the lower ELG × LRG cross-spectrum on those scales.
+  z = 0.9, 1.0, 1.1: 0.71, 0.73, 0.61 against 0.72, 0.75, 0.64, errors 0.04 to 0.06).
+- **The LRG points are upper limits.** At z = 0.9 and 1.0 they lie above the quasar points: 0.76 and 0.94 against
+  0.72 and 0.75 for the z0 = 1.0 map, 0.89 and 0.75 against 0.74 and 0.51 for the z0 = 0.9 map (LRG errors 0.02).
+  The excess grows with the shot noise of the LRG window (noise over signal 0.40 at z = 0.9, 0.74 at 1.0). The
+  reading: the maps are partly made of the LRGs themselves, and that part adds the shot noise of the catalogue to
+  the cross-spectrum. ELGs and quasars are not seen individually. Below z = 0.9 there is no second tracer, so the
+  size of the excess there is not known.
+- With all bands the ELG points fall below the quasar points near the window (z0 = 1.0 at z = 1.0: 0.61 ± 0.03
+  against 0.89 ± 0.08), in line with the lower ELG × LRG cross-spectrum on those scales.
+- **A negative floor against the quasars.** In the quasar windows far above the window the maps of z0 = 0.4 to
+  0.8 show −0.07 to −0.09 of the peak (training area; before any correction), out to z = 2.9. For the two maps
+  looked at band by band (z0 = 0.5 and 0.7) the correlation with the quasars above z = 2 is negative in every
+  band. The DES Y6 clustering-redshift paper (arXiv:2510.23565, appendix on DESI) reports the same kind of signal
+  for DESI ELGs above z = 1.
+
+### Final response: quasars above z = 0.9, magnification taken out
+
+Decisions of the user (2026-11-30): ELGs are not used for the redshift response (they stay in the targets of the
+training); above z = 0.9 the response comes from the quasars alone; the magnification of the quasars is taken
+out with one fitted coefficient. Code: `spherexpump/nn/response.py`, `scripts/make_response_plot.py`.
+
+**Model.** As in DES Y6 (arXiv:2510.23565): the counts of the quasars in window j change by α κ, α = 5s − 2,
+κ the convergence of the matter in front of them, so the measured response is d_j = R_j + α Σ_k B_jk R_k. The
+matrix B (Limber, non-linear matter power, the selections of the windows, the quasar bias) is lower triangular
+up to the overlap of neighbouring windows. Only this term is removed. The magnification of the sources of a map
+by matter in front of them is left in: it is a response of the map to that matter and enters C^{κm} and C^{mm}
+in the same way.
+
+**The coefficient.** α is fitted on the penalised maps of z0 ≤ 0.9, whose response is taken to be zero in the
+quasar windows at least 1.0 above z0.
+
+| | training area | validation area |
+|---|---|---|
+| α, k < 0.15 h/Mpc | −1.61 ± 0.14 | −0.73 ± 0.28 |
+| α, all bands | −1.41 ± 0.11 | −0.71 ± 0.22 |
+| quasar windows 1.8 ≤ z < 2.4 (k < 0.15) | −1.70 ± 0.20 | −0.59 ± 0.53 |
+| quasar windows 2.4 ≤ z < 3.0 (k < 0.15) | −1.72 ± 0.24 | −1.61 ± 0.81 |
+
+- Used: **α = −1.43 ± 0.36** (k < 0.15 h/Mpc, the two areas combined, error scaled by the square root of χ² = 7.8
+  because they differ by 2.8σ). This is a count slope s = 0.11 ± 0.07; the limit of pure dilution is α = −2.
+- The difference between the two areas is not understood. The test area, twice the size of the validation area,
+  could decide it; it has not been used.
+- On the training area the two ranges of quasar redshift agree, as the lensing kernel predicts.
+- Maps whose window lies in the BGS range (z0 ≤ 0.3) give smaller values, −0.9 to −1.3, against −1.6 to −1.9
+  for z0 = 0.4 to 0.9. A response overestimated by a self-term (the maps contain the BGS galaxies) would do that.
+- The anchor is at 1.0 and not 0.5 above z0 because the maps of z0 = 0.5 to 0.8 have a **negative lobe about
+  0.7 above z0**: about −0.08 ± 0.03 at z = 1.2 for z0 = 0.5, −0.09 at 1.3 for 0.6, −0.11 ± 0.02 at 1.4 for 0.7,
+  −0.09 at 1.4 for 0.8 (penalised maps, after the correction). It moves with z0, so it belongs to the maps and
+  not to the quasar catalogue. The penalty does not remove it.
+- The quasar bias above z = 2.04 was an extrapolation. It was measured to z = 3.1 (`desi_bias_qso_z35.json`,
+  job 62292297) and agrees within the errors (2.96 ± 0.07 against 2.80 at z = 2.15; 4.23 ± 0.21 against 4.24 at
+  z = 3.0), so nothing was changed.
+
+![corrected](figures/prod_06_response_corrected_train.png)
+
+Training area; validation: `figures/prod_06_response_corrected_val.png`. Numbers:
+`data/xkern/response_summary_<split>.json`. The error bars hold the jackknife error and the effect of the error
+of α. Sums over the grid windows in units of the peak, training area, without → with penalty:
+
+| z0 | inside 2σ | outside, up to 0.5 away | mean beyond, before → after the correction (penalty) | height with penalty | mean z (penalty) |
+|---|---|---|---|---|---|
+| 0.4 | 2.13 → 2.08 | 0.56 → 0.40 | −0.090 → −0.029 | 0.99 | 0.426 |
+| 0.5 | 2.60 → 2.42 | 0.19 → 0.04 | −0.086 → −0.030 | 0.97 | 0.508 |
+| 0.6 | 2.76 → 2.58 | 0.19 → 0.04 | −0.077 → −0.022 | 0.98 | 0.592 |
+| 0.7 | 2.94 → 2.72 | 0.26 → 0.06 | −0.077 → −0.023 | 0.98 | 0.676 |
+| 0.8 | 2.89 → 2.68 | 0.41 → 0.17 | −0.079 → −0.028 | 0.97 | 0.792 |
+| 0.9 | 2.65 → 2.37 | 0.51 → 0.19 | −0.058 → −0.017 | 0.86 | 0.923 |
+| 1.0 | 2.71 → 2.29 | 0.79 → 0.21 | −0.027 → +0.009 | 0.71 | 1.066 |
+
+- Errors: 0.04 to 0.10 on the sums, 0.01 on the mean beyond (plus 0.01 to 0.02 from α), 0.007 to 0.010 on the mean
+  redshift (α moves it by 0.002).
+- The penalty removes most of the response just outside the window at a cost of 2 to 16% of the response inside.
+- The mean beyond the window that is left after the correction on the training area, −0.02 to −0.03, is what
+  the difference between α of this area (−1.61) and the value used (−1.43) leaves, together with the negative
+  lobe.
+- For z0 = 0.9 and 1.0 the quasar points at the peak lie about 25 to 30% below the Gaussian set by the LRG points
+  on the low side (read off the figure): the same LRG excess as above.
+
+**Limits of this response.** Below z = 0.9 it rests on LRG and BGS windows, which are upper limits by an unknown
+amount and are not corrected for their own magnification. The validation area alone is too noisy for quasars
+(0.04 to 0.16 of the peak per window inside the window), so the response is from the training area. One
+coefficient is used for all quasar redshifts.
 
 ## Checks
 
