@@ -109,16 +109,20 @@ Recovery notes: `docs/NN_STATE.md`.
   checked array by array) and the four wide targets (job 62283726, `NAME=prodw BASE=prod Z0=1.2,1.4,1.6,1.8
   SIGMA_REL=0.15 ZMAX=3.6 scripts/nn_targets.sh`; quasars to z = 3.5). The cache, the narrow targets 0.1 to 1.0 and
   their final runs are symbolic links into `prod` (do not delete `prod` while `prodw` is in use).
-- **Running: 62284674** (`nn_prod.sh`, 32 GPU nodes, 2 h 20 min limit): the four wide windows, three stages each
-  (`lam0_s0`, `lam0ft_s0`, `lam3ft_s0`); off windows = the narrow windows at least 0.7 (2 sigma_z) below.
-- **Running: 62284675** (`nn_xkernel.sh`, test on `prod`, z0 = 1.0): the new multi-tracer kernel
-  (`spherexpump/nn/xkernel.py`).
-- Found on the stored sums (z0 = 1.0, training area): the Poisson-subtracted matrix of the ELG slices has a negative
-  eigenvalue along the uniform direction (so K1 fails); and after any correction for the signal fraction the response
-  inferred from ELG slices is about half of that from LRG slices at the same redshift. Hypothesis under test: the maps
-  are partly made of the LRGs themselves, so the LRG slices overstate the response to matter.
-- Next: xkernel on all fourteen windows (ten narrow of `prod` through the links, four wide), evaluation of the wide
-  windows (`nn_prod_eval.sh`), figures, report.
+- **Queued (2026-11-30): 62284674** (`nn_prod.sh`, 32 GPU nodes, 2 h 20 min limit): the four wide windows, three
+  stages each (`lam0_s0`, `lam0ft_s0`, `lam3ft_s0`); off windows = the narrow windows at least 0.7 (2 sigma_z) below.
+  After it, by dependency: **62287912** (`nn_prod_eval.sh`, all fourteen windows of `prodw`, leak into all others)
+  and **62287913** (`nn_xkernel.sh`, the four wide windows).
+- Done: multi-tracer kernel (`spherexpump/nn/xkernel.py`, window maps cached in `prodw/runs/xkern/windows_*.npz`) on
+  the ten narrow windows (jobs 62285782, 62285783). Results in `reports/nn_prod/report.md`, section "Second round":
+  ELG bias from the cross-spectra 15 to 18% below the stored value at z = 0.9 to 1.0; the three tracers give one
+  continuous response on linear scales; LRG points are upper limits (the maps contain the LRGs themselves); a
+  negative floor against quasars far above the window, of the size expected from magnification.
+- When the three jobs are back: `scp` the `bandeval_*_prod.json` of `prodw/runs` and the four new
+  `xkernel_fit_*.npz`, `make_prod_plot.py` and `make_xkernel_plot.py`, report section for the wide windows, backup
+  of the new runs to `$PROJ_DIR/SphereXPump_data/`.
+- Open: slope of the number counts of the DESI quasars and ELGs (to turn the magnification estimate into a number);
+  the size of the LRG self-term below z = 0.9; whether the targets should use the cross-calibrated ELG bias.
 
 **Production on the set `prod`, first three windows (2026-11-26, code d62f0ef), finished:**
 
