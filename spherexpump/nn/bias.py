@@ -37,7 +37,9 @@ from . import common as N
 
 DZ_FINE = 0.005
 # tracer: zmin, zmax of the clustering catalogue, sigma of the Gaussian windows
-TRACERS = {"BGS_BRIGHT": (0.01, 0.5, 0.03), "LRG": (0.4, 1.1, 0.03), "ELG_LOPnotqso": (0.8, 1.6, 0.04), "QSO": (0.8, 2.1, 0.06)}
+TRACERS = {"BGS_BRIGHT": (0.01, 0.5, 0.03), "LRG": (0.4, 1.1, 0.03), "ELG_LOPnotqso": (0.8, 1.6, 0.04), "QSO": (0.8, 2.1, 0.06),
+           "QSO_z35": (0.8, 3.5, 0.06)}
+CATALOGUE = {"QSO_z35": "QSO"}         # a second measurement of a tracer over another range: the catalogue it is made from
 KMAX_FIT = (0.4, 0.15)                 # h / Mpc: the range of the training loss, and a nearly linear one
 NSIG = 5.0                             # the windows are cut at this many sigma
 SHOT_PRIOR = 0.2                       # prior width of the white term, in units of the Poisson shot noise
@@ -99,7 +101,8 @@ def window_maps(tracer, nproc):
     global _BB
     zmin, zmax, _ = TRACERS[tracer]
     z0, sig = windows(tracer)
-    rans = {cap: sorted(glob.glob(os.path.join(C.LSS_DIR, f"{tracer}_{cap}_*_clustering.ran.fits"))) for cap in ("NGC", "SGC")}
+    cat = CATALOGUE.get(tracer, tracer)
+    rans = {cap: sorted(glob.glob(os.path.join(C.LSS_DIR, f"{cat}_{cap}_*_clustering.ran.fits"))) for cap in ("NGC", "SGC")}
     allr = rans["NGC"] + rans["SGC"]
     bb = np.unique(np.concatenate(list(pool_imap(_pix, allr, min(nproc, len(allr)), f"footprint {tracer}"))))
     _BB = bb                                                # read by _read in the forked workers
@@ -108,7 +111,7 @@ def window_maps(tracer, nproc):
     fine = DZ_FINE * np.arange(int(np.floor(zmin / DZ_FINE)), int(np.ceil(zmax / DZ_FINE)) + 1)
     fn, wsum, w2sum = np.zeros(len(fine) - 1), np.zeros(nw), np.zeros(nw)
     for cap in ("NGC", "SGC"):
-        jobs = [(os.path.join(C.LSS_DIR, f"{tracer}_{cap}_clustering.dat.fits"), True)] + [(f, False) for f in rans[cap]]
+        jobs = [(os.path.join(C.LSS_DIR, f"{cat}_{cap}_clustering.dat.fits"), True)] + [(f, False) for f in rans[cap]]
         rcap, rcap2, dsum = np.zeros((nw, NB), np.float32), np.zeros((nw, NB), np.float32), np.zeros(nw)
         for row, z, w, is_data in pool_imap(_read, jobs, min(nproc, len(jobs)), f"windows {tracer} {cap}"):
             z, w = z.astype(np.float64), w.astype(np.float64)

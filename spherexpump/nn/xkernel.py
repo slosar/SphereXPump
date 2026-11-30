@@ -109,8 +109,10 @@ def fit(run_dir, zt):
     lin[0] = True                                                                        # at least the first band
     bsets = {"all": np.ones_like(lin), "lin": lin}
     out = dict(tracers=np.array(tracers), maps=np.array(maps), sl_tr=sl_tr, sl_z=sl_z, ok=ok, sigw=sigw, ngal=d["ngal"],
-               I=overlaps(d, sl_tr, sl_z, sigw, nt), lmax=int(d["lmax"]), lcut=lcut, lin_nbands=lin.sum(0), edges=edges,
+               I=overlaps(d, sl_tr, sl_z, sigw, nt), lmax=int(d["lmax"]), lcut=lcut, lin_nbands=lin.sum(0), lin=lin, edges=edges,
                z0=float(d["z0"]), sigma_z=float(d["sigma_z"]))
+    for t in range(nt):                                      # redshift histograms of the tracers (bins of DZ_FINE), for the selections p_Tj
+        out[f"fine_edges_{t}"], out[f"fine_n_{t}"] = d[f"fine_edges_{t}"], d[f"fine_n_{t}"]
     f = nmodes / (4 * np.pi)
     fmj = fm[:, sl_tr]                                                                   # the map on the footprint of the tracer of window j
 

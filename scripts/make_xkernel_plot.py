@@ -49,17 +49,20 @@ def jk(x):
 
 
 def legs(F, sp, bn):
-    """Per tracer: z, response [nmaps, n] per unit rms of the map (over the same bands, on the footprint of the
-    tracer), jackknife samples [ncell, nmaps, n], with the estimator of HOW."""
+    """Per tracer: z, response [nmaps, n], jackknife samples [ncell, nmaps, n], with the estimator of HOW. Each map
+    is divided by one number, its rms over all bands of the loss on the quasar footprint. (Until 2026-11-30 the
+    rms was taken over the bands of each grid window, which changes with redshift for the "lin" bands and so
+    distorted the shape: points far above a low-redshift window came out too small.)"""
     tr = [str(x) for x in F["tracers"]]
     R, J = XK.responses(F, sp, bn), XK.responses(F, sp, bn, jk=True)
+    q = int(np.flatnonzero(F["sl_tr"] == tr.index("QSO"))[0])
+    rms, rms_j = np.sqrt(F[f"{sp}_all_mm"][:, q]), np.sqrt(F[f"{sp}_all_mm_jk"][:, :, q].astype(np.float64))
     out = {}
     for t, name in enumerate(tr):
         how = HOW[name]
         how = f"X{tr.index(how[1:])}" if how.startswith("X") else how
         m = (F["sl_tr"] == t) & F["ok"] & np.isfinite(R[how][0])
-        rms, rms_j = np.sqrt(F[f"{sp}_{bn}_mm"][:, m]), np.sqrt(F[f"{sp}_{bn}_mm_jk"][:, :, m].astype(np.float64))    # of each map
-        out[name] = (F["sl_z"][m], R[how][:, m] / rms, J[how][:, :, m] / rms_j)
+        out[name] = (F["sl_z"][m], R[how][:, m] / rms[:, None], J[how][:, :, m] / rms_j[:, :, None])
     return out
 
 
