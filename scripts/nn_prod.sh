@@ -12,10 +12,13 @@
 # The off windows of a window are the other windows of the set at least DZMIN away in redshift.
 #   WINDOWS="0.1 0.2 0.3" sbatch --export=ALL scripts/nn_prod.sh              # -N = NPER x number of windows
 #   STAGES=lam0ft WINDOWS="0.2 0.4 0.5" sbatch -t 00:30:00 --export=ALL scripts/nn_prod.sh     # one stage only
+# The wide windows above z = 1 (set prodw, sigma_z = 0.15 (1 + z0); off windows: those at least 2 sigma_z away):
+#   NAME=prodw ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.2 1.4 1.6 1.8" DZMIN=0.7 WINDOWS="1.2 1.4 1.6 1.8" \
+#     MIN0=66 MIN1=28 sbatch -N 32 -t 02:20:00 --export=ALL scripts/nn_prod.sh
 source scripts/nn_env.sh
 NAME=${NAME:-prod}; LAM=${LAM:-3}; SEED=${SEED:-0}; DZMIN=${DZMIN:-0.2}; NPER=${NPER:-8}
 STEPS=${STEPS:-300}; MIN0=${MIN0:-56}; FT=${FT:-120}; MIN1=${MIN1:-24}; LR_FT=${LR_FT:-1e-3}
-ALL="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5"
+ALL=${ALLW:-"0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5"}        # all windows of the set
 NODES=($(scontrol show hostnames $SLURM_JOB_NODELIST))
 pids=(); names=()
 for z in ${WINDOWS:?}; do
