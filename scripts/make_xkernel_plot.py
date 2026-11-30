@@ -10,7 +10,9 @@ redshift of the grid window ("lin") or from all bands of the loss. Estimators (x
 quasars through their own noise-subtracted auto-spectrum; the ELGs through their cross-spectrum with the
 quasars, which needs neither the ELG shot noise nor the ELG bias. Where tracers overlap, the line is their mean
 weighted with the inverse jackknife variance. A panel is scaled so that the Gaussian fitted to the unpenalised
-map (the window of the target convolved with the grid window) has height 1. Writes prod_04_response_<split>.png,
+map (the window of the target convolved with the grid window) has height 1. The quasars (and ELGs) far above a
+window show a negative floor of the size expected from their magnification by the matter in the window; it is
+part of what is plotted (summary: "far_mean"). Writes prod_04_response_<split>.png,
 prod_05_tracers.png (the tracers against each other, from the file with the largest lmax) and
 xkernel_summary_<split>.json next to the fit files.
 """
@@ -100,18 +102,18 @@ def main():
         w = 1.0 / jk(J[:, idx[0]]) ** 2
         fitA = lambda r: (w * g * r).sum(-1) / (w * g * g).sum()
         A = fitA(R[idx[0]])
-        inw = np.abs(zs - z0) < 2 * sg
-        res[f"{z0:.1f}"] = {"sigma_z": sig, "bands": bn, "z": zs.tolist()}
+        far_from = max(0.5, 4 * sg)
+        inw, far = np.abs(zs - z0) < 2 * sg, zs > z0 + far_from - 1e-6
+        near = ~inw & (np.abs(zs - z0) < far_from - 1e-6)
+        res[f"{z0:.1f}"] = {"sigma_z": sig, "bands": bn, "z": zs.tolist(), "far_from": z0 + far_from}
         for c, (i, (r, lab)) in enumerate(zip(idx, pairs)):
             for name, (z, rr, jj) in L.items():
                 ax.errorbar(z, rr[i] / A, jk(jj[:, i]) / A, color=SER[c], marker=MARK[name], ms=3.2, mfc="white", mew=0.8, lw=0, elinewidth=0.6,
                             zorder=3 + c, alpha=0.9)
             ax.plot(zs, R[i] / A, color=SER[c], lw=1.3, zorder=2 + c)
-            res[f"{z0:.1f}"][r] = {"R": (R[i] / A).tolist(), "err": (jk(J[:, i]) / A).tolist(),
-                                   "inside": [float(R[i][inw].sum() / A), float(jk(J[:, i][:, inw].sum(1)) / A)],
-                                   "outside": [float(R[i][~inw].sum() / A), float(jk(J[:, i][:, ~inw].sum(1)) / A)],
-                                   "height": [float(fitA(R[i]) / A), float(jk(fitA(J[:, i])) / A)],
-                                   "mean_z": float((R[i] * zs).sum() / R[i].sum())}
+            sm = lambda m, f=np.sum: [float(f(R[i][m]) / A), float(jk(f(J[:, i][:, m], axis=1)) / A)] if m.any() else [float("nan")] * 2
+            res[f"{z0:.1f}"][r] = {"R": (R[i] / A).tolist(), "err": (jk(J[:, i]) / A).tolist(), "inside": sm(inw), "near": sm(near),
+                                   "far_mean": sm(far, np.mean), "height": [float(fitA(R[i]) / A), float(jk(fitA(J[:, i])) / A)]}
         zf = np.linspace(0, 3.0, 400)
         ax.plot(zf, np.exp(-0.5 * ((zf - z0) / sg) ** 2), color=INK2, lw=1.0, ls=(0, (4, 2)), zorder=1)
         ax.axhline(0, color=INK2, lw=0.6)
@@ -133,11 +135,12 @@ def main():
     fig.savefig(os.path.join(outdir, f"prod_04_response_{split}{'' if bands == 'lin' else '_' + bands}.png"))
     plt.close(fig)
     json.dump(res, open(os.path.join(d, f"xkernel_summary_{split}{'' if bands == 'lin' else '_' + bands}.json"), "w"), indent=1)
-    print(f"{split} area, bands {bands}: response summed inside | outside 2 sigma of the window, height of the fitted Gaussian; runs: " + ", ".join(l for _, l in pairs))
+    print(f"{split} area, bands {bands}: response summed inside 2 sigma of the window | outside it up to max(0.5, 4 sigma) away | mean beyond that, "
+          "above the window | height of the fitted Gaussian; runs: " + ", ".join(l for _, l in pairs))
     for z0, v in res.items():
-        print(f"{z0:>5s} ({v['bands']})  " + "   ||   ".join(
-            f"{v[r]['inside'][0]:+6.2f}±{v[r]['inside'][1]:4.2f} |{v[r]['outside'][0]:+6.2f}±{v[r]['outside'][1]:4.2f} | {v[r]['height'][0]:5.2f}±{v[r]['height'][1]:4.2f}"
-            for r, _ in pairs))
+        print(f"{z0:>5s}  " + "   ||   ".join(
+            f"{v[r]['inside'][0]:+5.2f}±{v[r]['inside'][1]:4.2f} | {v[r]['near'][0]:+5.2f}±{v[r]['near'][1]:4.2f} | {v[r]['far_mean'][0]:+6.3f}±{v[r]['far_mean'][1]:5.3f} | "
+            f"{v[r]['height'][0]:4.2f}±{v[r]['height'][1]:4.2f}" for r, _ in pairs))
 
     # ---- the tracers against each other, from the file with the largest lmax
     F = np.load(max(files, key=lambda f: int(np.load(f)["lmax"])))
