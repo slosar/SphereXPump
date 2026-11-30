@@ -95,9 +95,30 @@ Still open:
 - Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
   two new targets.
 
-## In flight (updated 2026-11-26)
+## In flight (updated 2026-11-30)
 
 Recovery notes: `docs/NN_STATE.md`.
+
+**Second round, 2026-11-30 (user's comments on the production report):**
+
+- Decisions of the user: above z = 1 the data do not support narrow windows; sigma_z = 0.15 (1 + z0) there, windows at
+  z0 = 1.2, 1.4, 1.6, 1.8 (the narrow windows 1.1 to 1.5 of `prod` stay as a record). Quasars are needed in the
+  redshift kernels past z = 1.5, and ELG and quasar slices should be wider. The step between the LRG and ELG parts of
+  the inferred kernels (a factor of a few at z0 = 1.0) has to be fixed, e.g. through the LRG x ELG cross-spectrum.
+- Set `prodw` (`$PSCRATCH/spherex_ls/nn/prodw`): its own `blocks.npz` (blocks, cells and split identical to `prod`,
+  checked array by array) and the four wide targets (job 62283726, `NAME=prodw BASE=prod Z0=1.2,1.4,1.6,1.8
+  SIGMA_REL=0.15 ZMAX=3.6 scripts/nn_targets.sh`; quasars to z = 3.5). The cache, the narrow targets 0.1 to 1.0 and
+  their final runs are symbolic links into `prod` (do not delete `prod` while `prodw` is in use).
+- **Running: 62284674** (`nn_prod.sh`, 32 GPU nodes, 2 h 20 min limit): the four wide windows, three stages each
+  (`lam0_s0`, `lam0ft_s0`, `lam3ft_s0`); off windows = the narrow windows at least 0.7 (2 sigma_z) below.
+- **Running: 62284675** (`nn_xkernel.sh`, test on `prod`, z0 = 1.0): the new multi-tracer kernel
+  (`spherexpump/nn/xkernel.py`).
+- Found on the stored sums (z0 = 1.0, training area): the Poisson-subtracted matrix of the ELG slices has a negative
+  eigenvalue along the uniform direction (so K1 fails); and after any correction for the signal fraction the response
+  inferred from ELG slices is about half of that from LRG slices at the same redshift. Hypothesis under test: the maps
+  are partly made of the LRGs themselves, so the LRG slices overstate the response to matter.
+- Next: xkernel on all fourteen windows (ten narrow of `prod` through the links, four wide), evaluation of the wide
+  windows (`nn_prod_eval.sh`), figures, report.
 
 **Production on the set `prod`, first three windows (2026-11-26, code d62f0ef), finished:**
 
