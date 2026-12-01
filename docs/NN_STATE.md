@@ -51,8 +51,9 @@ runs, `prodw` and `prodh` only link the first ones), and the sigma_8 fits again.
 minutes), `spherexpump/nn/sigma8.py` and `scripts/make_sigma8_plots.py` (local; set `OMP_NUM_THREADS=4` when several
 fits run side by side). Report with numbers, figures and all commands: `reports/nn_sigma8/report.md`. Training and
 validation areas only. Decision of the user: the sigma_8 to trust is the one from the lensing cross-spectrum and the
-auto-spectrum of the map; the mismatch with the DESI-normalised response is left for later. In progress when this
-was written: the covariance of sigma_8 between windows (see the end of the "In flight" part for its state).
+auto-spectrum of the map; the mismatch with the DESI-normalised response is left for later. The covariance of
+sigma_8 between windows is in (joint realisations of the spectra of all windows; a fit with 200 + 400 realisations
+takes 25 minutes at 5 threads). Nothing local is running.
 
 The second round (four wide windows of `prodw`, z0 = 1.2 to 1.8) is finished and stays as a record: section "Wide
 windows above z = 1" of `reports/nn_prod/report.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.

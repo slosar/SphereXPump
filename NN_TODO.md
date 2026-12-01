@@ -159,7 +159,13 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
   the covariance of the measurements, so that neighbouring windows, which are highly correlated, are combined
   correctly. Plan: `spectra.py` stores the Gaussian covariance blocks between different windows (lensing cross with
   lensing cross, auto with auto, lensing cross with auto); `sigma8.py` draws the data of all windows jointly in every
-  realisation and gives the covariance matrix of sigma_8 and the mean with it. State: see the commits after a2bbec8.
+  realisation and gives the covariance matrix of sigma_8 and the mean with it. **Done 2026-12-01** (spectra job 62379767; report section "The windows
+  together, with their covariance", figure `s8_09_corr.png`): neighbouring windows correlate at 0.47 to 0.84 from the
+  spectra alone and 0.62 to 0.87 with the response; mean over z0 = 0.3 to 1.0 with the simple weights and the full
+  matrix 0.773 +- 0.044 (no penalty; 0.778 +- 0.031 with the response zero beyond z0 + 1), with least squares weights
+  0.739 +- 0.036 (0.760 +- 0.028); the least squares weights are partly negative and the matrix comes from 400
+  realisations, so the simple weights are the safer number. The per-window scatter of the realisations reproduces the
+  analytic errors. To be repeated with the refined maps.
 - User on the cross-spectra of pairs of maps (2026-12-01): the prediction with the white parts fully shared and the
   one without bracket the truth, the measurement lies between them, so that comparison is fine.
 - **Convergence of the runs at 300 steps (user's question).** The learning rate follows a cosine from 2e-3 to 1e-4 over
