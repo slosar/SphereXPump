@@ -212,6 +212,44 @@ shared with the map, and the auto-spectra then hold more large-scale power than 
 from the first route is low by half that. Not done: the white term of C^mg measured from its dependence on ℓ in
 place of f (the band-resolved sums are in the `xkernel_<ztag>.npz` files on scratch).
 
+### Shared shot noise measured band by band (added 2026-12-01)
+
+In place of the factor f: per map and grid window the cross-spectrum is fitted over the bands as clustering plus
+the shot noise of the window, c_b = β × clustering_b + γ Q_b (`python -m spherexpump.nn.xkernel --bands`,
+`scripts/selfterm_table.py`; files and full tables in `data/bands/`). Two templates for the clustering of the
+window: its own noise-subtracted auto-spectrum, and a theory shape (Limber, non-linear matter power) with the
+amplitude fitted to that auto-spectrum. The first is too noisy for the quasars (their shot noise is 5 times
+their clustering at k < 0.15 h/Mpc), which biases β low; the second does not describe the LRG auto-spectra well
+at high k. Below: the factor by which the response on a window changes against the estimate used so far, and in
+brackets the share of the shared shot noise in the cross-spectrum at k < 0.15 h/Mpc. Maps without penalty,
+windows at the peak, k_max = 0.2 → 0.4 h/Mpc.
+
+| window | own auto-spectrum as template | theory shape as template |
+|---|---|---|
+| BGS, z = 0.3 (map 0.3) | 0.95 → 0.96 ± 0.02 | 1.01 → 1.03 ± 0.05 (+1 to +2%) |
+| LRG, z = 0.5 (map 0.5) | 0.93 → 0.91 ± 0.03 | 0.89 → 0.82 ± 0.05 (+10%) |
+| LRG, z = 0.7 (map 0.7) | 0.90 → 0.92 ± 0.02 | 0.80 → 0.85 ± 0.03 (+16 → +11%) |
+| LRG, z = 0.8 (map 0.8) | 0.87 → 0.94 ± 0.02 | 0.78 → 0.88 ± 0.03 (+18 → +11%) |
+| LRG, z = 1.0 (map 1.0) | 0.86 → 0.90 ± 0.03 | 0.81 → 0.82 ± 0.03 (+18 → +14%) |
+| quasars, z = 0.9 (map 0.9) | (0.70 → 0.83 ± 0.12, biased) | 1.02 → 1.03 ± 0.06 (+5%) |
+| quasars, z = 1.0 (map 1.0) | (0.78 → 0.77 ± 0.08, biased) | 0.85 → 0.94 ± 0.05 (+15 → +10%) |
+| quasars, z = 1.1 (map 1.0) | (0.83 → 0.80 ± 0.11, biased) | 0.83 → 0.89 ± 0.06 (+17 → +11%) |
+
+- **LRG windows:** the shared shot noise is 10 to 20% of the cross-spectrum on linear scales, and the response on
+  them is 0.8 to 0.94 of the earlier estimate, depending on the template and on k_max. The assumed f = 0.85
+  (0.7 to 1.0) was in the right range. BGS: 0.92 to 1.03.
+- **Quasar windows:** not zero either (user: SPHEREx sees quasars). With the theory template the shared part is
+  +3 to +17% of the cross-spectrum (single errors 5 to 8%) and the response 0.85 to 1.05 of the earlier estimate.
+- **LRG against quasars at the same redshift:** with these factors the LRG excess of the table above shrinks
+  from 1.06 to 1.47 to about 1.0 to 1.25 (errors 0.1): most of the difference is shared shot noise.
+- **The factors drift with k_max** (LRG at z = 0.8: 0.78 at 0.2, 0.88 at 0.4 h/Mpc), so the map does not follow
+  the scale dependence of either template exactly. They are good to about 0.05.
+- **Consequence for the auto-spectra.** The response against DESI goes down on all tracers, so the signal of the
+  auto-spectra is now 1.2 to 1.6 times its square in every window from z0 = 0.3, not only at z0 = 1.0: the maps,
+  without their white part, correlate with the DESI tracers at about 0.8 to 0.9 in amplitude. What the rest is,
+  is open (large-scale noise of the SPHEREx data passed through networks of neighbouring windows would have the
+  same overlap as the signal and would not show between far windows).
+
 ### Systematics templates
 
 ![templates](figures/s8_07_templates.png)
