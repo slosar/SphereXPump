@@ -1,0 +1,320 @@
+"""Auto- and cross-spectra of the production maps and their cross-spectra with CMB lensing, with NaMaster and with
+systematics templates projected out (docs/SIGMA8_PLAN.md, section 1). CPU, environment of scripts/env.sh:
+
+    python -m spherexpump.nn.spectra --name prodw --z0 0.1,0.2,...,1.0 --runs lam0ft_s0,lam3ft_s0 --out <directory>
+
+Area: the valid blocks of the training and validation areas of the set (never the test area). The NSIDE-2048
+blocks are averaged to NSIDE 1024; the mask of a field is the fraction of valid blocks in the pixel (no
+apodisation), times, for the spectra with lensing, the binary lensing mask (kappa.py). Fields are band-limited to
+l <= LMAX = 1535; the pixel window of NSIDE 1024 is divided out of the map spectra.
+
+Templates projected out of every map (NaMaster deprojection; each is standardised inside the mask):
+    nhits     mean number of SPHEREx exposures of the block (baux.npy)
+    rms       rms of the noise-scaled spectra of the block (rms.npy)
+    valid     fraction of channel-pixels with data
+    outlier   fraction of channel-pixels with the OUTLIER / OVERFLOW flags
+    stars     log10 of the Gaia stellar density (stars.npy)
+    ebv       SFD E(B-V)
+    zodi      1 / max(|sin(ecliptic latitude)|, 0.05)
+The bias of the deprojection is removed for the auto-spectra and the lensing cross-spectra (first guess of the
+true spectrum: the measured one), not for the cross-spectra between two maps. Every spectrum is also stored
+without deprojection.
+
+Lensing configurations: `act` (ACT DR6 on the map area inside its mask), `planck` (Planck PR4, the same),
+`planck_noact` (Planck outside the ACT mask: independent of `act`). For each the transfer function of the
+reconstruction T_b = <C_b(rec, inp)> / <C_b(inp, inp)> from the simulation pairs with the mask of the analysis; the
+stored C^{kappa m} are divided by it. The same simulations against the real maps give the scatter of C^{kappa m}
+that does not come from the lensing signal correlated with the map (stored per simulation).
+
+Covariances: Gaussian, from NaMaster with the measured spectra (signal and noise): the auto-spectra, the
+cross-spectra of every pair of maps of a run, the lensing cross-spectra, and lensing cross against auto.
+
+Output <directory>/spectra_<name>.npz; the fits are made locally (spherexpump/nn/sigma8.py)."""
+import argparse
+import json
+import os
+import time
+
+import numpy as np
+
+from .. import config as C
+from . import common as N
+from . import kappa as KP
+
+NSIDE = 1024
+LMAX = 1535
+EDGES = np.array([30, 46, 62, 78, 94, 110, 135, 160, 185, 210, 235, 260, 285, 310, 360, 410, 460, 510, 560, 610, 660, 710,
+                  760, 810, 860, 910, 960, 1010, 1060, 1110, 1210, 1310, 1410, LMAX + 1])
+SFD = "/global/cfs/cdirs/cosmo/data/dust/v0_1/maps/SFD_dust_4096_%s.fits"
+TEMPLATES = ["nhits", "rms", "valid", "outlier", "stars", "ebv", "zodi"]
+KCONF = {"act": ("act_dr6", None), "planck": ("planck_pr4", None), "planck_noact": ("planck_pr4", "act_dr6")}
+T0 = time.time()
+
+
+def say(*a):
+    print(f"[{time.time() - T0:7.0f} s]", *a, flush=True)
+
+
+def sfd_ebv(ra, dec):
+    """SFD E(B-V) at equatorial positions (degrees): nearest pixel of the two Lambert maps."""
+    import fitsio
+    import healpy as hp
+    l, b = hp.Rotator(coord=["C", "G"])(ra, dec, lonlat=True)
+    l, b = np.radians(l), np.radians(b)
+    out = np.zeros(len(ra), np.float32)
+    for cap, north in (("ngp", True), ("sgp", False)):
+        img, h = fitsio.read(SFD % cap, header=True)
+        n, s = int(h["LAM_NSGP"]), float(h["LAM_SCAL"])
+        sel = (b >= 0) if north else (b < 0)
+        r = s * np.sqrt(1 - n * np.sin(b[sel]))
+        x = np.clip(np.rint(r * np.cos(l[sel]) + h["CRPIX1"] - 1).astype(int), 0, img.shape[1] - 1)
+        y = np.clip(np.rint(-n * r * np.sin(l[sel]) + h["CRPIX2"] - 1).astype(int), 0, img.shape[0] - 1)
+        out[sel] = img[y, x]
+    return out
+
+
+class Grid:
+    """Blocks of the set (NESTED NSIDE 2048) to RING maps at NSIDE 1024."""
+
+    def __init__(self, b, ok):
+        import healpy as hp
+        self.hp, self.npix = hp, hp.nside2npix(NSIDE)
+        self.par, self.ok = (b >> 2)[ok], ok
+        self.cnt = np.bincount(self.par, minlength=self.npix).astype(np.float64)
+        self.cover = hp.reorder(self.cnt / 4.0, n2r=True)
+
+    def __call__(self, v):
+        s = np.bincount(self.par, np.asarray(v, np.float64)[self.ok], self.npix)
+        return self.hp.reorder(s / np.maximum(self.cnt, 1.0), n2r=True)
+
+
+def wmean(x, w):
+    return float((x * w).sum() / w.sum())
+
+
+def full_ell(leff, clb):
+    """Band powers to all multipoles 0 .. LMAX (linear between band centres, flat outside)."""
+    return np.interp(np.arange(LMAX + 1), leff, clb)
+
+
+def run(a):
+    import healpy as hp
+    import pymaster as nmt
+
+    root = N.root(a.name)
+    z0s, runs = [float(z) for z in a.z0.split(",")], a.runs.split(",")
+    B = np.load(os.path.join(root, "blocks.npz"))
+    b = B["b"]
+    baux = np.load(os.path.join(root, "baux.npy"))
+    ok = N.block_valid(root, baux) & (B["split"] < 2)                       # training and validation areas only
+    maps = {}
+    for r in runs:
+        for z in z0s:
+            m = np.load(os.path.join(root, "runs", f"{N.ztag(z)}_{r}", "map.npy"))
+            ok &= np.isfinite(m)
+            maps[r, z] = m
+    G = Grid(b, ok)
+    M = G.cover
+    area = hp.nside2pixarea(NSIDE, degrees=True)
+    say(f"set {a.name}: {ok.sum()} valid training and validation blocks, {M.sum() * area:.0f} deg2; {len(z0s)} windows x {len(runs)} runs")
+
+    # ---- templates on the blocks
+    ra, dec = hp.pix2ang(N.NSIDE_MAP, b, nest=True, lonlat=True)
+    elat = hp.Rotator(coord=["C", "E"])(ra, dec, lonlat=True)[1]
+    tb = dict(nhits=baux[:, 2], rms=np.load(os.path.join(root, "rms.npy")), valid=baux[:, 1], outlier=baux[:, 3], stars=baux[:, 0],
+              ebv=sfd_ebv(ra, dec), zodi=1.0 / np.maximum(np.abs(np.sin(np.radians(elat))), 0.05))
+    tnames = [t for t in TEMPLATES if t not in a.skip.split(",")]
+    T = {t: G(tb[t]) for t in tnames}
+    for t in tnames:
+        v = tb[t][ok]
+        say(f"template {t}: percentiles 1/50/99 on the blocks {np.percentile(v, [1, 50, 99]).round(4).tolist()}")
+    gb = hp.Rotator(coord=["C", "G"])(ra[ok][::997], dec[ok][::997], lonlat=True)[1]
+    say(f"check of the dust map: correlation of E(B-V) with 1 / sin|b| {np.corrcoef(tb['ebv'][ok][::997], 1 / np.abs(np.sin(np.radians(gb))))[0, 1]:.3f}")
+
+    # ---- masks
+    masks = {"all": M}
+    kmask = {}
+    for src in ("act_dr6", "planck_pr4"):
+        km = np.load(os.path.join(KP.kdir(src), "mask.npy")) > KP.MASK_THR[src]
+        kmask[src] = hp.reorder(km.reshape(-1, 4).all(1).astype(np.float64), n2r=True)
+        kmask[src + "_any"] = hp.reorder(km.reshape(-1, 4).any(1).astype(np.float64), n2r=True)
+    for c, (src, veto) in KCONF.items():
+        masks[c] = M * kmask[src] * (1.0 - kmask[veto + "_any"] if veto else 1.0)
+    for c, w in masks.items():
+        say(f"mask {c}: {w.sum() * area:.0f} deg2 (sky fraction {w.mean():.4f})")
+
+    bins = nmt.NmtBin.from_edges(EDGES[:-1], EDGES[1:])
+    leff = bins.get_effective_ells()
+    nb = len(leff)
+    pw = hp.pixwin(NSIDE)[:LMAX + 1]
+    fmask = {c: nmt.NmtField(w, None, spin=0, lmax=LMAX, n_iter_mask=1) for c, w in masks.items()}                  # no beam
+    fmask_b = {c: nmt.NmtField(w, None, spin=0, lmax=LMAX, beam=pw, n_iter_mask=1) for c, w in masks.items()}      # map fields
+    W_mm = {c: nmt.NmtWorkspace.from_fields(fmask_b[c], fmask_b[c], bins) for c in masks}
+    W_km = {c: nmt.NmtWorkspace.from_fields(fmask[c], fmask_b[c], bins) for c in KCONF}
+    W_kk = {c: nmt.NmtWorkspace.from_fields(fmask[c], fmask[c], bins) for c in KCONF}
+    say("coupling matrices done")
+    dec_ = lambda w, pcl, bias=None: w.decouple_cell(np.atleast_2d(pcl), cl_bias=None if bias is None else np.atleast_2d(bias))[0]
+    acl = lambda x, y: hp.alm2cl(x, y, lmax=LMAX)
+    out = dict(z0=np.array(z0s), runs=np.array(runs), edges=EDGES, leff=leff, templates=np.array(tnames), lmax=LMAX, nside=NSIDE,
+               configs=np.array(list(masks)), area_deg2=np.array([masks[c].sum() * area for c in masks]),
+               fsky=np.array([masks[c].mean() for c in masks]), fsky2=np.array([(masks[c] ** 2).mean() for c in masks]))
+    for c in masks:
+        out[f"bpw_mm_{c}"] = W_mm[c].get_bandpower_windows()[0, :, 0, :].astype(np.float32)
+    for c in KCONF:
+        out[f"bpw_km_{c}"] = W_km[c].get_bandpower_windows()[0, :, 0, :].astype(np.float32)
+
+    # ---- lensing data
+    l_, m_ = hp.Alm.getlm(LMAX)
+    cut = hp.Alm.getidx(KP.LMAX, l_, m_)
+    kmap = lambda x: hp.alm2map(np.ascontiguousarray(x[cut]), NSIDE, lmax=LMAX, pol=False)
+    kdat = {src: kmap(KP.load(src)[0]) for src in ("act_dr6", "planck_pr4")}
+    ids = {src: KP.load(src)[3]["sims"][:a.nsim] for src in ("act_dr6", "planck_pr4")}
+    kcen = lambda x, w: np.where(w > 0, x - wmean(x, w), 0.0)
+    kalm = lambda x, w: hp.map2alm(kcen(x, w) * w, lmax=LMAX, iter=0)
+    fk = {c: nmt.NmtField(masks[c], [kcen(kdat[src], masks[c])], lmax=LMAX, n_iter=0, n_iter_mask=0) for c, (src, _) in KCONF.items()}
+    kd = {c: fk[c].alm[0].copy() for c in KCONF}
+    cl_km, cl_km0 = ({c: np.zeros((len(runs), len(z0s), nb)) for c in KCONF} for _ in range(2))
+    cl_kk = {c: dec_(W_kk[c], acl(kd[c], kd[c])) for c in KCONF}
+
+    # ---- map fields per mask: alm with and without deprojection, auto-spectra, deprojection bias
+    nz, nr, nt = len(z0s), len(runs), len(tnames)
+    alm, alm0 = {}, {}                                                       # [config][run index, window index]
+    cl_auto, cl_auto0, dbias_frac, alphas, varfrac = (dict() for _ in range(5))
+    rt = np.zeros((nr, nz, nt, nb))                                          # correlation of the raw map with each template, mask `all`
+    for c, w in masks.items():
+        on = w > 0
+        Tc = []
+        for t in tnames:
+            x = np.where(on, T[t] - wmean(T[t], w), 0.0)
+            Tc.append(x / np.sqrt(wmean(x ** 2, w)))
+        if c == "all":
+            talm = [hp.map2alm(x * w, lmax=LMAX, iter=0) for x in Tc]
+            tt = np.array([bins.bin_cell(np.atleast_2d(acl(x, x)))[0] for x in talm])
+        alm[c], alm0[c] = np.zeros((nr, nz, hp.Alm.getsize(LMAX)), np.complex128), np.zeros((nr, nz, hp.Alm.getsize(LMAX)), np.complex128)
+        cl_auto[c], cl_auto0[c], dbias_frac[c] = (np.zeros((nr, nz, nb)) for _ in range(3))
+        alphas[c], varfrac[c] = np.zeros((nr, nz, nt)), np.zeros((nr, nz))
+        for ir, r in enumerate(runs):
+            for iz, z in enumerate(z0s):
+                x = G(maps[r, z])
+                x = np.where(on, x - wmean(x, w), 0.0)
+                f0 = nmt.NmtField(w, [x], lmax=LMAX, beam=pw, n_iter=0, n_iter_mask=0)
+                alm0[c][ir, iz] = f0.alm[0]
+                p0 = acl(f0.alm[0], f0.alm[0])
+                cl_auto0[c][ir, iz] = dec_(W_mm[c], p0)
+                if nt:
+                    f = nmt.NmtField(w, [x], templates=[[t] for t in Tc], lmax=LMAX, beam=pw, n_iter=0, n_iter_mask=0)
+                    alm[c][ir, iz] = f.alm[0]
+                    p = acl(f.alm[0], f.alm[0])
+                    first = dec_(W_mm[c], p)
+                    db = nmt.deprojection_bias(f, f, np.atleast_2d(full_ell(leff, first) * pw ** 2), n_iter=0)[0] if a.dbias else None
+                    cl_auto[c][ir, iz] = dec_(W_mm[c], p, db)
+                    dbias_frac[c][ir, iz] = cl_auto[c][ir, iz] / first - 1.0
+                    alphas[c][ir, iz] = np.ravel(f.alphas)[:nt]
+                    clean = x - sum(al * t for al, t in zip(alphas[c][ir, iz], Tc))
+                    varfrac[c][ir, iz] = 1.0 - wmean(clean ** 2, w ** 2) / wmean(x ** 2, w ** 2)
+                    if c in KCONF:                                           # lensing cross-spectrum on this mask
+                        pk = acl(kd[c], f.alm[0])
+                        dbk = nmt.deprojection_bias(fk[c], f, np.atleast_2d(full_ell(leff, dec_(W_km[c], pk)) * pw), n_iter=0)[0] if a.dbias else None
+                        cl_km[c][ir, iz] = dec_(W_km[c], pk, dbk)
+                    if c == "all":
+                        p0b = bins.bin_cell(np.atleast_2d(p0))[0]
+                        for k in range(nt):
+                            rt[ir, iz, k] = bins.bin_cell(np.atleast_2d(acl(f0.alm[0], talm[k])))[0] / np.sqrt(p0b * tt[k])
+                    del f
+                else:
+                    alm[c][ir, iz], cl_auto[c][ir, iz] = alm0[c][ir, iz], cl_auto0[c][ir, iz]
+                    if c in KCONF:
+                        cl_km[c][ir, iz] = dec_(W_km[c], acl(kd[c], f0.alm[0]))
+                if c in KCONF:
+                    cl_km0[c][ir, iz] = dec_(W_km[c], acl(kd[c], f0.alm[0]))
+                del f0
+            say(f"mask {c}, run {r}: fields done; auto-spectrum with / without deprojection, first band, per window "
+                f"{(cl_auto[c][ir, :, 0] / cl_auto0[c][ir, :, 0]).round(3).tolist()}")
+        out[f"cl_auto_{c}"], out[f"cl_auto_raw_{c}"], out[f"dbias_frac_{c}"], out[f"alphas_{c}"] = cl_auto[c], cl_auto0[c], dbias_frac[c], alphas[c]
+        out[f"varfrac_{c}"] = varfrac[c]
+    out["template_corr"] = rt
+
+    # ---- all pairs of maps of a run, mask `all`
+    cl_mm, cl_mm0 = np.zeros((nr, nz, nz, nb)), np.zeros((nr, nz, nz, nb))
+    for ir in range(nr):
+        for i in range(nz):
+            for j in range(i, nz):
+                cl_mm[ir, i, j] = cl_mm[ir, j, i] = cl_auto["all"][ir, i] if i == j else dec_(W_mm["all"], acl(alm["all"][ir, i], alm["all"][ir, j]))
+                cl_mm0[ir, i, j] = cl_mm0[ir, j, i] = dec_(W_mm["all"], acl(alm0["all"][ir, i], alm0["all"][ir, j]))
+    out["cl_mm"], out["cl_mm_raw"] = cl_mm, cl_mm0
+    if nr > 1:                                                               # the two maps of a window against each other
+        out["cl_runs"] = np.array([dec_(W_mm["all"], acl(alm["all"][0, i], alm["all"][1, i])) for i in range(nz)])
+    say("map spectra done")
+
+    # ---- lensing simulations: transfer function, and the scatter of the cross-spectra with the real maps
+    del fk
+    tnum, tden, sims = ({c: [] for c in KCONF} for _ in range(3))
+    for src in ("act_dr6", "planck_pr4"):
+        for n_, i in enumerate(ids[src]):
+            rec, inp = (kmap(x) for x in KP.sim(src, i))
+            for c in [c for c in KCONF if KCONF[c][0] == src]:
+                ar, ai = kalm(rec, masks[c]), kalm(inp, masks[c])
+                tnum[c].append(dec_(W_kk[c], acl(ar, ai)))
+                tden[c].append(dec_(W_kk[c], acl(ai, ai)))
+                sims[c].append([[dec_(W_km[c], acl(ar, alm[c][ir, iz])) for iz in range(nz)] for ir in range(nr)])
+            if n_ % 20 == 0:
+                say(f"{src}: simulation {n_ + 1} of {len(ids[src])}")
+    for c in KCONF:
+        num, den = np.array(tnum[c]), np.array(tden[c])
+        Tb = num.mean(0) / den.mean(0)
+        Te = (num / den).std(0, ddof=1) / np.sqrt(len(num)) if len(num) > 1 else np.zeros(nb)
+        out[f"transfer_{c}"], out[f"transfer_err_{c}"], out[f"ckk_input_{c}"] = Tb, Te, den.mean(0)
+        out[f"cl_km_{c}"], out[f"cl_km_raw_{c}"], out[f"cl_kk_{c}"] = cl_km[c] / Tb, cl_km0[c] / Tb, cl_kk[c]
+        out[f"cl_km_sims_{c}"] = (np.array(sims[c]) / Tb).astype(np.float32)            # [nsim, nrun, nwindow, nband]
+        say(f"{c}: transfer function, first bands {Tb[:8].round(3).tolist()} (+- {Te[:8].round(3).tolist()})")
+
+    # ---- Gaussian covariances
+    if a.cov:
+        cw_mm = nmt.NmtCovarianceWorkspace.from_fields(fmask["all"], fmask["all"], fmask["all"], fmask["all"])
+        cw_k = {c: nmt.NmtCovarianceWorkspace.from_fields(fmask[c], fmask[c], fmask[c], fmask[c]) for c in KCONF}
+        cw_x = {c: nmt.NmtCovarianceWorkspace.from_fields(fmask[c], fmask[c], fmask["all"], fmask["all"]) for c in KCONF}
+        say("covariance workspaces done")
+        gc = lambda cw, c11, c12, c21, c22, wa, wb: nmt.gaussian_covariance(cw, 0, 0, 0, 0, [c11], [c12], [c21], [c22], wa, wb=wb)
+        Fm = np.array([[[full_ell(leff, cl_mm[ir, i, j]) * pw ** 2 for j in range(nz)] for i in range(nz)] for ir in range(nr)])
+        cov_auto, cov_cross = np.zeros((nr, nz, nb, nb)), np.zeros((nr, nz, nz, nb, nb))
+        for ir in range(nr):
+            for i in range(nz):
+                cov_auto[ir, i] = gc(cw_mm, Fm[ir, i, i], Fm[ir, i, i], Fm[ir, i, i], Fm[ir, i, i], W_mm["all"], W_mm["all"])
+                for j in range(i + 1, nz):
+                    cov_cross[ir, i, j] = cov_cross[ir, j, i] = gc(cw_mm, Fm[ir, i, i], Fm[ir, i, j], Fm[ir, i, j], Fm[ir, j, j], W_mm["all"], W_mm["all"])
+        out["cov_auto"], out["cov_cross"] = cov_auto, cov_cross
+        for c in KCONF:
+            Fk = full_ell(leff, cl_kk[c])
+            cov_km, cov_km_mm = np.zeros((nr, nz, nb, nb)), np.zeros((nr, nz, nb, nb))
+            for ir in range(nr):
+                for i in range(nz):
+                    fkm = full_ell(leff, cl_km[c][ir, i]) * pw                           # as measured (with the transfer function)
+                    fmm = full_ell(leff, cl_auto[c][ir, i]) * pw ** 2
+                    cov_km[ir, i] = gc(cw_k[c], Fk, fkm, fkm, fmm, W_km[c], W_km[c])
+                    cov_km_mm[ir, i] = gc(cw_x[c], fkm, fkm, Fm[ir, i, i], Fm[ir, i, i], W_km[c], W_mm["all"])
+            Tb = out[f"transfer_{c}"]
+            out[f"cov_km_{c}"] = cov_km / np.outer(Tb, Tb)
+            out[f"cov_km_mm_{c}"] = cov_km_mm / Tb[:, None]
+        say("covariances done")
+    os.makedirs(a.out, exist_ok=True)
+    f = os.path.join(a.out, f"spectra_{a.name}{a.tag}.npz")
+    np.savez(f, meta=json.dumps(dict(vars(a), code=N.code_version(), nsim={s: len(v) for s, v in ids.items()})), **out)
+    say(f"wrote {f}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", default="prodw")
+    ap.add_argument("--z0", default="0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0")
+    ap.add_argument("--runs", default="lam0ft_s0,lam3ft_s0")
+    ap.add_argument("--out", default=os.path.join(C.OUT_ROOT, "nn", "prodw", "runs", "spectra"))
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--nsim", type=int, default=100, help="simulation pairs per lensing map (transfer function, scatter)")
+    ap.add_argument("--skip", default="", help="templates left out of the deprojection, e.g. zodi,ebv")
+    ap.add_argument("--dbias", type=int, default=1, help="0: no deprojection bias")
+    ap.add_argument("--cov", type=int, default=1, help="0: no Gaussian covariances")
+    run(ap.parse_args())
+
+
+if __name__ == "__main__":
+    main()
