@@ -39,7 +39,7 @@ from .target import SPLIT_NAMES, lmax_of, make_split
 TRACERS = ["BGS_BRIGHT", "LRG", "ELG_LOPnotqso", "QSO"]
 ZMAX, DZ = 2.4, 0.02           # grid of nbar(z); --zmax for windows that reach beyond (quasars go to z = 3.5)
 FLOOR, QMIN = 0.1, 0.9
-SIGMA_REL = 0.06               # sigma_z = SIGMA_REL (1 + z0)
+SIGMA_REL = 0.06               # sigma_z = SIGMA_REL (1 + z0), unless a width is given (--sigma-abs)
 _G = {}
 
 
@@ -111,13 +111,13 @@ def _files(tracer, cap):
         yield os.path.join(C.LSS_DIR, f"{tracer}_{cap}_{i}_clustering.ran.fits"), False
 
 
-def run(name, z0s, nproc, base="", sigma_rel=SIGMA_REL, zmax=ZMAX):
+def run(name, z0s, nproc, base="", sigma_rel=SIGMA_REL, zmax=ZMAX, sigma_abs=0.0):
     out = N.root(name)
     os.makedirs(out, exist_ok=True)
     fb = os.path.join(out, "blocks.npz")
     if os.path.exists(fb):
         raise SystemExit(f"{fb} exists: the production targets define their own set, use a new name")
-    sigmas = [sigma_rel * (1 + z) for z in z0s]
+    sigmas = [sigma_abs if sigma_abs > 0 else sigma_rel * (1 + z) for z in z0s]      # --sigma-abs: the same width for all windows
     npix, nt, nz = hp.nside2npix(N.NSIDE_MAP), len(TRACERS), int(round(zmax / DZ))
     area512 = hp.nside2pixarea(512, degrees=True)
 
@@ -160,7 +160,7 @@ def run(name, z0s, nproc, base="", sigma_rel=SIGMA_REL, zmax=ZMAX):
     np.savez(fb, b=b, ring=hp.nest2ring(N.NSIDE_MAP, b), cell=cell, split=split, tiles=tiles, tile_start=start, tile_nb=nb,
              rall=rall[b], cls=cls512[b >> 4])
     pixarea = hp.nside2pixarea(N.NSIDE_MAP, degrees=True)
-    meta = dict(tracer="+".join(TRACERS), tracers=TRACERS, base=base, sigma_rel=sigma_rel, zmax=zmax, floor=FLOOR, qmin=QMIN, code=N.code_version(),
+    meta = dict(tracer="+".join(TRACERS), tracers=TRACERS, base=base, sigma_rel=sigma_rel, sigma_abs=sigma_abs, zmax=zmax, floor=FLOOR, qmin=QMIN, code=N.code_version(),
                 n_blocks=int(len(b)), area_deg2=len(b) * pixarea, n_tiles=int(len(tiles)),
                 tracer_area_deg2=dict(zip(TRACERS, area.tolist())), class_area_deg2={str(k): float(carea[k]) for k in range(1 << nt) if carea[k] > 0},
                 split_frac={s: float((split == i).mean()) for i, s in enumerate(SPLIT_NAMES)},
