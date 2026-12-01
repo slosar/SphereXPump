@@ -97,7 +97,35 @@ Still open:
 
 ## In flight (updated 2026-12-01)
 
-Recovery notes: `docs/NN_STATE.md`, section 0. **Nothing is running or queued (2026-12-01).**
+Recovery notes: `docs/NN_STATE.md`, section 0.
+
+**Third round, 2026-12-01 (user, after the report on the wide windows):**
+
+- Decisions of the user: everything is heavily correlated past z = 1. Keep the narrow window at z0 = 1.0 and use three
+  windows beyond it, **z0 = 1.5, 2.0, 2.5 with sigma_z = 0.375** (the same width for all three), to mop up the response
+  past z = 2. Train for more than 300 steps, since the runs had not converged at 300. The four windows of `prodw`
+  (1.2 to 1.8) stay as a record.
+- Set `prodh` (`$PSCRATCH/spherex_ls/nn/prodh`): targets from job 62363505 (`NAME=prodh BASE=prod Z0=1.5,2.0,2.5
+  SIGMA_ABS=0.375 ZMAX=3.6 scripts/nn_targets.sh`; `--sigma-abs` is new); lmax 1211, 1436, 1614; N_eff 2.08, 0.88,
+  0.44 million. Cache, narrow targets 0.1 to 1.0 and their final runs are links into `prod`, made by
+  `scripts/nn_linkset.sh prodh prod "0.1 ... 1.0"` (new; it checks that the blocks are identical).
+- **Queued (2026-12-01, 06:07 PST), one 8-node job per window** (`scripts/nn_prod.sh`, `NAME=prodh ALLW="0.1 ... 1.0
+  1.5 2.0 2.5" DZMIN=0.75`): stage `lam0` with **600 steps** (`STEPS=600 MIN0=112`, limit 1 h 58 min): 62363740
+  (z0 = 1.5), 62363742 (2.0), 62363744 (2.5); then by dependency `lam0ft` and `lam3ft` with 200 steps each
+  (`FT=200 MIN1=36`, limit 1 h 20 min): 62363741, 62363743, 62363745. Off windows (at least 0.75 = 2 sigma_z away):
+  for 1.5 the narrow windows 0.1 to 0.7 and the window 2.5; for 2.0 the windows 0.1 to 1.0; for 2.5 the windows 0.1
+  to 1.0 and 1.5. While these jobs wait or run, pull only commits that do not touch the training code.
+- When they are back: evaluation (`nn_prod_eval.sh` with `NAME=prodh` and the thirteen windows), the response
+  (`nn_xkernel.sh`; the grid of quasar windows ends at z = 2.9 and has to be extended for the windows 2.0 and 2.5:
+  `--prep` into a new `OUT` with a larger zmax), report.
+- **Convergence of the runs at 300 steps (user's question).** The learning rate follows a cosine from 2e-3 to 1e-4 over
+  the 300 steps, so the curve flattens by construction: the validation score gains 0.0003 to 0.0027 over the last 50
+  steps. The 120 further steps at 1e-3 (`lam0ft`) then add 0.013 at z0 = 0.1, 0.002 to 0.007 at 0.2 to 0.9, nothing
+  at 1.0 (best step 244 of 300 there: the validation score falls while the training score rises), and 0.005 to
+  0.006 for the wide windows; seven of the ten narrow `lam0ft` runs have their best step at the last step. So the
+  maps below z = 1 are within about 0.5% of their score (1.4% at z0 = 0.1) but not fully converged; a longer run
+  would gain a few 0.001. Not rerun (user: make progress with what we have).
+
 
 **Second round, 2026-11-30 (user's comments on the production report):**
 
