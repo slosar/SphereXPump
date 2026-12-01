@@ -4,6 +4,7 @@ DESI tracers, and the tracers against each other (one GPU):
     python -m spherexpump.nn.xkernel --name prodw --prep 1                        # window maps, once per set (CPU)
     python -m spherexpump.nn.xkernel --name prodw --z0 1.2 --runs lam0ft_s0,lam3ft_s0
     python -m spherexpump.nn.xkernel --name prodw --z0 1.2 --fit <directory with xkernel_<ztag>.npz>
+    python -m spherexpump.nn.xkernel --z0 1.2 --bands <the same directory>      # clustering + shared shot noise, band by band
 
 Windows G_j(z) = exp(-(z - z_j)^2 / 2 sigw^2) with z_j = 2 sigw, 4 sigw, ... (sigw = 0.05: 0.1, 0.2, ...),
 the same for every tracer; a tracer has window j if z_j +- 2 sigw is inside its redshift range. Field of
@@ -141,6 +142,73 @@ def fit(run_dir, zt):
         out[f"{sp}_cells"] = s.cells
     np.savez(os.path.join(run_dir, f"xkernel_fit_{zt}.npz"), **out)
     print("wrote", os.path.join(run_dir, f"xkernel_fit_{zt}.npz"))
+
+
+def bands(run_dir, zt, kmaxs=(0.15, 0.2, 0.3, 0.4)):
+    """Band by band, for every map and grid window: the cross-spectrum of the map with the window as clustering
+    plus a shared shot noise,
+
+        c_b = beta S_b + gamma Q_b,
+
+    S_b the noise-subtracted auto-spectrum of the window (its measured clustering, non-linear part included), Q_b
+    its Poisson shot noise. gamma is the fraction of the shot noise of the window that the map carries (the map
+    sees these galaxies themselves); the response is then R_j = b_T beta I(T, T) in place of b_T c I / S. Fitted
+    over the bands with l <= kmax x chi(z_j) for every kmax (h/Mpc; at least three bands), weights from the
+    jackknife variance of c_b; delete-one-cell jackknife samples of beta and gamma. The scale dependence of the
+    map's response is assumed to be that of the tracer: compare the kmax. Writes xkernel_bands_<ztag>.npz."""
+    path = os.path.join(run_dir, f"xkernel_{zt}.npz")
+    d = np.load(path)
+    tracers, maps = [str(x) for x in d["tracers"]], [str(x) for x in d["maps"]]
+    sl_tr, sl_z = d["sl_tr"], d["sl_z"]
+    nt, ns = len(tracers), len(sl_z)
+    names = [str(x) for x in d["names"]]
+    fs = np.array([names.index(f"s{j}") for j in range(ns)])
+    fm = np.array([[names.index(f"{m}@{t}") for t in tracers] for m in maps])
+    edges, nmodes = d["edges"], d["nmodes"]
+    from astropy.cosmology import Planck18
+    chi = Planck18.comoving_distance(sl_z).value * Planck18.h
+    f = nmodes / (4 * np.pi)
+    fmj = fm[:, sl_tr]
+    out = dict(tracers=np.array(tracers), maps=np.array(maps), sl_tr=sl_tr, sl_z=sl_z, edges=edges, nmodes=nmodes, kmaxs=np.array(kmaxs),
+               I=overlaps(d, sl_tr, sl_z, float(d["sigw"]), nt), z0=float(d["z0"]), sigma_z=float(d["sigma_z"]), chi=chi)
+
+    def one(M, X, Q):
+        Wd = X[ns:ns + nt * nt].reshape(nt, nt)[sl_tr, sl_tr]
+        C = M[:, fs, fs] / Wd
+        Sh = np.diag(Q)[None] * f[:, None] / Wd
+        return C - Sh, Sh, np.array([M[:, fmj[i], fs] / Wd for i in range(len(maps))])        # [nb, ns], [nb, ns], [nmaps, nb, ns]
+
+    for sp in [x for x in SPLITS if x + "_G" in d.files]:
+        s = K.Sums(path, sp)
+        Q, Qc = d[sp + "_Q"], d[sp + "_Qc"]
+        res = [one(M, X, Q if n == 0 else Q - Qc[n - 1]) for n, (M, X) in enumerate(s.samples())]
+        S, Sh, c = res[0]
+        cj = np.array([r[2] for r in res[1:]])
+        nc = len(cj)
+        cerr = np.sqrt((nc - 1) / nc * ((cj - cj.mean(0)) ** 2).sum(0))                        # [nmaps, nb, ns]
+        beta, gamma = np.full((len(kmaxs), len(maps), ns), np.nan), np.full((len(kmaxs), len(maps), ns), np.nan)
+        betaj, gammaj = np.full((len(kmaxs), nc, len(maps), ns), np.nan, np.float32), np.full((len(kmaxs), nc, len(maps), ns), np.nan, np.float32)
+        chi2, nband = np.full((len(kmaxs), len(maps), ns), np.nan), np.zeros((len(kmaxs), ns), int)
+        for ik, km in enumerate(kmaxs):
+            for j in range(ns):
+                sel = edges[1:] <= km * chi[j] + 1
+                nband[ik, j] = sel.sum()
+                if sel.sum() < 3:
+                    continue
+                for i in range(len(maps)):
+                    w = 1.0 / cerr[i, sel, j]
+
+                    def solve(Sx, Shx, cx):
+                        A = np.stack([Sx[sel, j] * w, Shx[sel, j] * w], 1)
+                        p = np.linalg.lstsq(A, cx[sel] * w, rcond=None)[0]
+                        return p, float(((A @ p - cx[sel] * w) ** 2).sum())
+                    (beta[ik, i, j], gamma[ik, i, j]), chi2[ik, i, j] = solve(S, Sh, c[i, :, j])
+                    for n in range(nc):
+                        betaj[ik, n, i, j], gammaj[ik, n, i, j] = solve(res[n + 1][0], res[n + 1][1], res[n + 1][2][i, :, j])[0]
+        out.update({f"{sp}_S": S, f"{sp}_Q": Sh, f"{sp}_c": c, f"{sp}_c_err": cerr, f"{sp}_beta": beta, f"{sp}_gamma": gamma, f"{sp}_beta_jk": betaj,
+                    f"{sp}_gamma_jk": gammaj, f"{sp}_chi2": chi2, f"{sp}_nband": nband, f"{sp}_cells": s.cells})
+    np.savez(os.path.join(run_dir, f"xkernel_bands_{zt}.npz"), **out)
+    print("wrote", os.path.join(run_dir, f"xkernel_bands_{zt}.npz"))
 
 
 def bias_at(tracers, sl_tr, sl_z):
@@ -296,8 +364,11 @@ def main():
     ap.add_argument("--nproc", type=int, default=16)
     ap.add_argument("--fit", default="", help="only fit: directory with xkernel_<ztag>.npz (no GPU needed)")
     ap.add_argument("--prep", type=int, default=0, help="1: only make the window maps of the tracers (no GPU needed), once per set")
+    ap.add_argument("--bands", default="", help="only the band-by-band fit of clustering plus shared shot noise: directory with xkernel_<ztag>.npz")
     a = ap.parse_args()
-    if a.prep:
+    if a.bands:
+        bands(a.bands, N.ztag(a.z0))
+    elif a.prep:
         prep(a)
     elif a.fit:
         fit(a.fit, N.ztag(a.z0))
