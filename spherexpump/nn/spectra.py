@@ -27,7 +27,9 @@ stored C^{kappa m} are divided by it. The same simulations against the real maps
 that does not come from the lensing signal correlated with the map (stored per simulation).
 
 Covariances: Gaussian, from NaMaster with the measured spectra (signal and noise): the auto-spectra, the
-cross-spectra of every pair of maps of a run, the lensing cross-spectra, and lensing cross against auto.
+cross-spectra of every pair of maps of a run, the lensing cross-spectra, and lensing cross against auto. The same
+between different windows of a run (`covj_*`: auto with auto, lensing cross with lensing cross, lensing cross with
+auto), which gives the covariance of sigma_8 between windows.
 
 Output <directory>/spectra_<name>.npz; the fits are made locally (spherexpump/nn/sigma8.py)."""
 import argparse
@@ -298,6 +300,28 @@ def run(a):
             Tb = out[f"transfer_{c}"]
             out[f"cov_km_{c}"] = cov_km / np.outer(Tb, Tb)
             out[f"cov_km_mm_{c}"] = cov_km_mm / Tb[:, None]
+        # ---- blocks between different windows of a run (for the covariance of sigma_8 between windows). All map spectra
+        # here are those of the mask `all`, also for the same window, so that the blocks form one consistent matrix.
+        Fkm = {c: np.array([[full_ell(leff, cl_km[c][ir, i]) * pw for i in range(nz)] for ir in range(nr)]) for c in KCONF}
+        jmm = np.zeros((nr, nz, nz, nb, nb), np.float32)
+        jkk = {c: np.zeros((nr, nz, nz, nb, nb), np.float32) for c in KCONF}
+        jkm = {c: np.zeros((nr, nz, nz, nb, nb), np.float32) for c in KCONF}
+        for ir in range(nr):
+            for i in range(nz):
+                for j in range(nz):
+                    if j >= i:                                           # cov(C^ii, C^jj), symmetric under exchange with transposition
+                        jmm[ir, i, j] = gc(cw_mm, Fm[ir, i, j], Fm[ir, i, j], Fm[ir, i, j], Fm[ir, i, j], W_mm["all"], W_mm["all"])
+                        jmm[ir, j, i] = jmm[ir, i, j].T
+                    for c in KCONF:
+                        Fk = full_ell(leff, cl_kk[c])
+                        if j >= i:                                       # cov(C^{kappa i}, C^{kappa j})
+                            jkk[c][ir, i, j] = gc(cw_k[c], Fk, Fkm[c][ir, j], Fkm[c][ir, i], Fm[ir, i, j], W_km[c], W_km[c]) / np.outer(out[f"transfer_{c}"], out[f"transfer_{c}"])
+                            jkk[c][ir, j, i] = jkk[c][ir, i, j].T
+                        # cov(C^{kappa i}, C^jj)
+                        jkm[c][ir, i, j] = gc(cw_x[c], Fkm[c][ir, j], Fkm[c][ir, j], Fm[ir, i, j], Fm[ir, i, j], W_km[c], W_mm["all"]) / out[f"transfer_{c}"][:, None]
+        out["covj_mm"] = jmm
+        for c in KCONF:
+            out[f"covj_kk_{c}"], out[f"covj_km_{c}"] = jkk[c], jkm[c]
         say("covariances done")
     os.makedirs(a.out, exist_ok=True)
     f = os.path.join(a.out, f"spectra_{a.name}{a.tag}.npz")
