@@ -42,7 +42,13 @@ sigma_total^2 = sigma_fit^2 + sigma_nz^2. One ingredient at a time gives the bud
 
 **Maps against each other.** Predicted cross-spectrum of two maps from their fitted auto-spectra and responses,
 sqrt(p2_i p2_j) int r_i r_j w_l, against the measured one: amplitude of the measurement in units of the
-prediction over the bands with l <= kmax x chi of the lower window.
+prediction over the bands with l <= kmax x chi of the lower window. A second prediction adds the white parts of
+the two auto-spectra with the same overlap, O_ij sqrt(N_i N_j), O_ij = int r_i r_j / sqrt(int r_i^2 int r_j^2): what
+is expected if N is the shot noise of galaxies that both maps see.
+
+**Windows together.** Weighted mean of sigma_8 over the windows from `--zmin-comb`, weights from the total errors.
+The fit errors are taken as independent between windows (they are not quite: the lensing noise is common and
+neighbouring maps overlap); the response error of the mean comes from the joint realisations.
 
 Output: sigma8<tag>.json (numbers) and sigma8<tag>.npz (curves for scripts/make_sigma8_plots.py)."""
 import argparse
@@ -225,8 +231,12 @@ class Spectra:
         if self.nprior:                                                       # N uniform in [0, plateau], as a Gaussian of the same mean and rms
             H[2, 2] += 12 / npl ** 2
             g[2] += 0.5 * npl * 12 / npl ** 2
-        cp = np.linalg.inv(H)
-        p = cp @ g
+        sc = np.sqrt(np.diag(H))
+        if np.linalg.cond(H / np.outer(sc, sc)) > 1e10:                       # N free with one band: nothing to fit
+            cp, p = np.full((3, 3), np.nan), np.full(3, np.nan)
+        else:
+            cp = np.linalg.inv(H)
+            p = cp @ g
         res = y - X @ p
         out = dict(p=p, cov=cp, chi2=float(res @ ic @ res), ndata=len(y), nbands=nb, lmax=float(S["edges"][1:][s].max() - 1), model=X @ p, y=y,
                    err=np.sqrt(np.diag(cov)), plateau=npl)
@@ -288,7 +298,8 @@ def run(a):
     for run in SP.runs:
         ir = SP.runs.index(run)
         zs = [z for z in SP.z0 if (run, z) in cen]
-        amp, err, pred_all = np.full((len(SP.z0), len(SP.z0)), np.nan), np.full((len(SP.z0), len(SP.z0)), np.nan), {}
+        amp, err, ampn, over = (np.full((len(SP.z0), len(SP.z0)), np.nan) for _ in range(4))
+        pred_all, predn_all = {}, {}
         for z1 in zs:
             for z2 in zs:
                 i, j = SP.z0.index(z1), SP.z0.index(z2)
@@ -297,14 +308,21 @@ def run(a):
                 p2i, p2j = cen[run, z1]["act+planck_noact"]["p"][1], cen[run, z2]["act+planck_noact"]["p"][1]
                 if not (p2i > 0 and p2j > 0):
                     continue
-                pred = np.sqrt(p2i * p2j) * (SP.op_mm @ (shapes[run, z1]["r"] * shapes[run, z2]["r"]))
-                pred_all[f"{i}_{j}"] = pred
+                ri, rj = shapes[run, z1]["r"], shapes[run, z2]["r"]
+                pred = np.sqrt(p2i * p2j) * (SP.op_mm @ (ri * rj))
+                # the white parts of the two auto-spectra, if they are the shot noise of the same galaxies: the same overlap
+                ni, nj = (max(cen[run, zz]["act+planck_noact"]["p"][2], 0.0) for zz in (z1, z2))
+                ov = float((ri * rj).sum() / np.sqrt((ri * ri).sum() * (rj * rj).sum()))
+                pred_n = pred + ov * np.sqrt(ni * nj) * SP.one_mm
+                pred_all[f"{i}_{j}"], predn_all[f"{i}_{j}"] = pred, pred_n
                 s = SP.sel(z1)
                 ic = np.linalg.inv(S["cov_cross"][ir, i, j][np.ix_(s, s)])
-                den = pred[s] @ ic @ pred[s]
+                den, denn = pred[s] @ ic @ pred[s], pred_n[s] @ ic @ pred_n[s]
                 amp[i, j], err[i, j] = (pred[s] @ ic @ S["cl_mm"][ir, i, j][s]) / den, 1 / np.sqrt(den)
-        cross[run] = dict(amp=amp, err=err, pred=pred_all)
+                ampn[i, j], over[i, j] = (pred_n[s] @ ic @ S["cl_mm"][ir, i, j][s]) / denn, ov
+        cross[run] = dict(amp=amp, err=err, pred=pred_all, ampn=ampn, predn=predn_all, over=over)
     # ---- output
+    sdraw = {}
     res = dict(sigma8_fid=th.sigma8, kmax=a.kmax, cut=a.cut, nprior=a.nprior, nreal=a.nreal, alpha=RS.alpha, alpha_err=RS.alpha_err, f_central=F_CENTRAL,
                f_range=F_RANGE, spectra=a.spectra, maps={})
     arr = dict(z=th.z, leff=SP.leff, z0=np.array(SP.z0), runs=np.array(SP.runs), wcmb=th.wcmb)
@@ -316,6 +334,7 @@ def run(a):
         for ds in DATASETS:
             c = cen[key][ds]
             sd = {k: float(np.nanstd(draws[k][key][ds])) for k in kinds}
+            sdraw[f"{ds} {run} {z}"] = np.array(draws["all"][key][ds])
             bad = float(np.mean(~np.isfinite(draws["all"][key][ds])))
             e["data"][ds] = dict(sigma8=c["sigma8"], err_fit=c["sigma8_err"], err_nz=sd["all"], err_total=float(np.hypot(c["sigma8_err"], sd["all"])),
                                  budget=dict(noise=sd["noise"], alpha=sd["alpha"], scale=sd["scale"]), draws_failed=bad,
@@ -338,8 +357,22 @@ def run(a):
             arr[f"th_km_{c}_{tag}"] = np.array([pc[0] * (SP.op_km[c] @ sh["r"]), cen[key]["act+planck_noact"]["p"][0] * (SP.op_km[c] @ sh["r"])])
     for run in SP.runs:
         arr[f"cross_amp_{run}"], arr[f"cross_err_{run}"] = cross[run]["amp"], cross[run]["err"]
+        arr[f"cross_ampn_{run}"], arr[f"cross_overlap_{run}"] = cross[run]["ampn"], cross[run]["over"]
         for k, v in cross[run]["pred"].items():
-            arr[f"cross_pred_{run}_{k}"] = v
+            arr[f"cross_pred_{run}_{k}"], arr[f"cross_predn_{run}_{k}"] = v, cross[run]["predn"][k]
+    # ---- the windows together: weighted mean per run and data set; the response error from the joint realisations
+    res["combined"] = {}
+    for run in SP.runs:
+        for ds in DATASETS:
+            zs = [z for z in SP.z0 if (run, z) in cen and np.isfinite(cen[run, z][ds]["sigma8"]) and z >= a.zmin_comb]
+            v, ef = (np.array([cen[run, z][ds][q] for z in zs]) for q in ("sigma8", "sigma8_err"))
+            D = np.array([sdraw[f"{ds} {run} {z}"] for z in zs])
+            if not zs:
+                continue
+            w = 1 / (ef ** 2 + np.nanvar(D, axis=1))
+            w /= w.sum()
+            res["combined"][f"{run} {ds}"] = dict(windows=zs, sigma8=float(w @ v), err_fit=float(np.sqrt((w ** 2 * ef ** 2).sum())),
+                                                 err_nz=float(np.nanstd(w @ D)), chi2=float((((v - w @ v) ** 2) / (ef ** 2 + np.nanvar(D, axis=1))).sum()))
     os.makedirs(a.out, exist_ok=True)
     json.dump(res, open(os.path.join(a.out, f"sigma8{a.tag}.json"), "w"), indent=1)
     np.savez(os.path.join(a.out, f"sigma8{a.tag}.npz"), **arr)
@@ -357,6 +390,9 @@ def run(a):
                   f"{d['planck']['sigma8']:6.3f} ± {d['planck']['err_total']:.3f} | {x['b']:8.3g} | {x['chi2']:5.1f} / {x['ndata']:2d} | {x['lmax']:5.0f} | {x['snr_km']:5.1f} | "
                   f"{x['neff_b1_deg2']:8.3g} | {e['shape']['centre']:.3f} {e['shape']['width']:.3f} {e['shape']['mean_z']:.3f} {e['shape']['chi2']:5.1f} / {e['shape']['ndata'] - e['shape']['npar']}"
                   f" | {x['sigma8_desi']:6.3f} ± {x['sigma8_desi_err_fit']:.3f} ± {x['sigma8_desi_err_nz']:.3f} | {x['p2_over_desi']:5.2f}")
+    print("\nweighted mean over the windows from z0 =", a.zmin_comb, "(fit errors taken as independent between windows; response error from the joint realisations):")
+    for k, c in res["combined"].items():
+        print(f"  {k:30s} {c['sigma8']:.3f} ± {c['err_fit']:.3f} (fit) ± {c['err_nz']:.3f} (response); chi2 of one value {c['chi2']:.1f} for {len(c['windows'])} windows")
     print("wrote", os.path.join(a.out, f"sigma8{a.tag}.json"))
 
 
@@ -370,6 +406,7 @@ def main():
     ap.add_argument("--cut", type=int, default=0, help="1: no broad component beyond about z0 + 1")
     ap.add_argument("--nprior", type=int, default=1, help="1: the white noise N lies between zero and the measured auto-spectrum at l > 900 "
                     "(a Gaussian prior with the mean and rms of that uniform range); 0: N free")
+    ap.add_argument("--zmin-comb", type=float, default=0.3, help="windows from this z0 enter the weighted mean")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="")
     run(ap.parse_args())

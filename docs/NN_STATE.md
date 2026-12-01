@@ -4,12 +4,35 @@ Updated 2026-12-01. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-01, 05:30 PST)
+## 0. Start here (state on 2026-12-01, 07:00 PST)
 
-**Nothing is running or queued.** The second round is finished: the four wide windows above z = 1 (set `prodw`,
-z0 = 1.2, 1.4, 1.6, 1.8, sigma_z = 0.15 (1 + z0)) are trained, evaluated and have their redshift response. Results:
-section "Wide windows above z = 1" of `reports/nn_prod/report.md`. History with all numbers: "In flight" part of
-`NN_TODO.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.
+**Two things are open.** History with all numbers: "In flight" part of `NN_TODO.md` (third round).
+
+**(a) Training of three new windows beyond z = 1** (user, 2026-12-01: z0 = 1.5, 2.0, 2.5, sigma_z = 0.375, more than
+300 steps; set `prodh`). Six jobs submitted 2026-12-01 06:07 PST, 8 GPU nodes each:
+
+| window | `lam0_s0`, 600 steps (1 h 58 min limit) | then `lam0ft_s0` + `lam3ft_s0`, 200 steps each (afterok) |
+|---|---|---|
+| 1.5 | 62363740 | 62363741 |
+| 2.0 | 62363742 | 62363743 |
+| 2.5 | 62363744 | 62363745 |
+
+Watch: `ssh nersc 'sacct -j 62363740,62363741,62363742,62363743,62363744,62363745 -X -o jobid,state,start,elapsed'`.
+If a `lam0` job fails its dependent never starts: cancel it and resubmit both with the lines in the "In flight" part.
+While they wait or run, pull to the NERSC checkout only commits that leave the training code alone.
+When all are done: `NAME=prodh ALLW="0.1 ... 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0 sbatch -N 4 scripts/nn_prod_eval.sh`,
+then the response (`scripts/nn_xkernel.sh` with `NAME=prodh`; the quasar grid has to reach beyond z = 2.9 for these
+windows, which needs a `--prep` into a new `OUT`), figures and a report section as for the wide windows below.
+
+**(b) sigma_8 on the maps below z = 1** (user, 2026-12-01: implement `docs/SIGMA8_PLAN.md` on what we have): first
+version done, waiting for the user's reading. Code: `spherexpump/nn/spectra.py` (NaMaster, on NERSC:
+`NSIM=200 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`, 18 minutes), `spherexpump/nn/sigma8.py` and
+`scripts/make_sigma8_plots.py` (local; set `OMP_NUM_THREADS=4` when several fits run side by side, a fit with 200
+realisations takes about 10 minutes). Report with numbers, figures and the commands: `reports/nn_sigma8/report.md`.
+Training and validation areas only. Open points for the user are listed there and in the "In flight" part.
+
+The second round (four wide windows of `prodw`, z0 = 1.2 to 1.8) is finished and stays as a record: section "Wide
+windows above z = 1" of `reports/nn_prod/report.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.
 
 | what | where |
 |---|---|
@@ -36,8 +59,8 @@ To copy further runs of `prodw` to project storage (`--no-links` leaves out the 
       --include=best_params.npy --include=config.json --include=final.json --include=history.json \
       --include="bandeval_*.json" --include="xkernel_fit_*.npz" --exclude="*" runs $PROJ_DIR/SphereXPump_data/nn_prodw/
 
-**Not to be started without the user:** the smooth model of the response and the sigma_8 fit (plan only);
-whole-sky maps (`sky.py apply`), which wait for the user's choice of the map per window; anything on the test area.
+**Not to be started without the user:** whole-sky maps (`sky.py apply`), which wait for the user's choice of the
+map per window; anything on the test area.
 
 **Questions open for the user.** From `docs/SIGMA8_PLAN.md`, section 7: far tail of the response free or zero beyond
 z0 + 1; prior on the scale of the LRG and BGS points; which map per window, with or without the penalty. New with the

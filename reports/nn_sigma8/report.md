@@ -1,0 +1,267 @@
+# sigma_8 from the maps below z = 1: spectra, fits, and the maps against each other
+
+2026-12-01. First implementation of `docs/SIGMA8_PLAN.md`. Maps: `reports/nn_prod/report.md`. State and jobs:
+`NN_TODO.md`, `docs/NN_STATE.md`.
+
+Everything here is measured on the training and validation areas of the DESI footprint (9,086 deg²). The test
+area has not been looked at. The maps are the ten narrow windows z0 = 0.1 to 1.0 of the set `prodw`, each without
+(`lam0ft_s0`) and with (`lam3ft_s0`) the off-window penalty, as they are: 300 + 120 training steps, one seed.
+
+## Summary
+
+- **σ_8 per window.** From z0 = 0.3 to 1.0 the eight windows give σ_8 between 0.65 and 0.89 with total errors of
+  0.04 to 0.10 each (fiducial cosmology: 0.814). Their weighted mean is **0.773 ± 0.013 ± 0.035** for the maps
+  without penalty and 0.778 ± 0.017 ± 0.041 with it (error of the fit, then of the response). The
+  windows 0.1 and 0.2 have one and three linear bands and say little.
+- **The windows agree within their errors** (χ² of one common value 7.6 and 9.6 for 8 windows), but not at
+  random: 0.4 and 0.5 are low (0.65 to 0.68), 0.7 and 0.8 high (0.84 to 0.89).
+- **The response is as large an error as the spectra.** From z0 = 0.6 the uncertainty of the response is equal to
+  or larger than the error of the fit. From z0 = 0.4 its largest part is α. If the response is set to zero beyond about z0 + 1,
+  the response error of the mean falls from 0.035 to 0.018 and the mean moves by less than 0.01
+  (0.778 ± 0.013 ± 0.018).
+- **Lensing is detected in every window from 0.3**, at 5 to 21σ with ACT and 8 to 27σ with Planck on the linear
+  bands alone (maps without penalty; 3σ and 6σ at z0 = 0.2). ACT and Planck agree.
+- **The maps against each other.** Neighbouring windows have the cross-spectrum predicted from their auto-spectra
+  and responses within 0 to 11%, once the white part of the auto-spectra is given the same overlap. That white
+  part is therefore not instrument noise: it is correlated between neighbouring maps as strongly as the signal.
+  Windows 0.5 or more apart are uncorrelated (|r| ≤ 0.07 at ℓ < 200), so there is no common additive systematic
+  above a few per cent of the power. The penalised maps 0.3 to 0.4 apart are less correlated than their
+  responses predict, and anti-correlated at high ℓ.
+- **An open inconsistency in the normalisation.** The signal in the auto-spectrum is 1.2 to 1.5 times the square
+  of the response measured against DESI with the LRG and BGS scale f = 0.85 (0.87 to 1.06 times for f = 1; z0 from
+  0.3), and 1.3 to 1.4 times at z0 = 0.9 and 1.0, where the normalisation comes from quasars and no f applies. σ_8 from the
+  lensing cross-spectrum with the DESI normalisation is correspondingly 10 to 20% higher than the numbers above.
+- **Systematics templates.** The noise level of the block (`rms`) is the template the maps follow most
+  (correlation 0.03 to 0.12); the deprojection removes 0.02 to 2.9% of the variance of a map, changes the
+  auto-spectra by at most 8% (z0 = 0.1; under 3% from z0 = 0.4) and the lensing cross-spectra by less than half
+  an error bar per band.
+- **Convergence of the maps used** (asked by the user). At 300 steps they are within about 0.5% of their score
+  (1.4% at z0 = 0.1) but not converged: the 120 further steps added 0.002 to 0.007 (0.013 at 0.1, nothing at 1.0)
+  and seven of the ten unpenalised continuations had their best step at the last step. Not rerun.
+
+## Results
+
+### σ_8 per window
+
+![sigma8](figures/s8_05_sigma8.png)
+
+Data set: ACT and, outside the ACT mask, Planck. Errors: fit, then response. "Zero beyond z0 + 1": the second
+variant of the response. Last two columns: maps without penalty, total errors.
+
+| z0 | bands to ℓ | S/N of C^κm, ACT, Planck | no penalty | penalty λ = 3 | no penalty, zero beyond z0 + 1 | penalty, zero beyond z0 + 1 | ACT alone | Planck alone |
+|---|---|---|---|---|---|---|---|---|
+| 0.1 | 45 | 0.4, 1.6 | 0.68 ± 0.43 ± 0.12 | 0.74 ± 0.43 ± 0.12 | 0.72 ± 0.45 ± 0.12 | 0.76 ± 0.45 ± 0.12 | 0.31 ± 0.74 | 0.71 ± 0.45 |
+| 0.2 | 77 | 3.1, 6.1 | 0.82 ± 0.14 ± 0.06 | 0.83 ± 0.14 ± 0.06 | 0.86 ± 0.15 ± 0.06 | 0.86 ± 0.15 ± 0.06 | 0.69 ± 0.23 | 0.96 ± 0.17 |
+| 0.3 | 109 | 5.1, 8.3 | 0.77 ± 0.09 ± 0.05 | 0.77 ± 0.09 ± 0.05 | 0.77 ± 0.09 ± 0.04 | 0.77 ± 0.09 ± 0.04 | 0.70 ± 0.15 | 0.80 ± 0.11 |
+| 0.4 | 159 | 7.2, 10.6 | 0.67 ± 0.06 ± 0.05 | 0.65 ± 0.06 ± 0.05 | 0.67 ± 0.06 ± 0.03 | 0.64 ± 0.06 ± 0.03 | 0.64 ± 0.10 | 0.71 ± 0.08 |
+| 0.5 | 184 | 7.6, 12.6 | 0.68 ± 0.05 ± 0.04 | 0.66 ± 0.06 ± 0.05 | 0.66 ± 0.05 ± 0.02 | 0.64 ± 0.06 ± 0.03 | 0.57 ± 0.08 | 0.70 ± 0.07 |
+| 0.6 | 209 | 9.8, 15.7 | 0.75 ± 0.04 ± 0.05 | 0.76 ± 0.05 ± 0.06 | 0.75 ± 0.04 ± 0.03 | 0.75 ± 0.05 ± 0.04 | 0.66 ± 0.08 | 0.78 ± 0.07 |
+| 0.7 | 259 | 14.9, 19.5 | 0.86 ± 0.04 ± 0.06 | 0.89 ± 0.05 ± 0.07 | 0.84 ± 0.04 ± 0.03 | 0.86 ± 0.05 ± 0.04 | 0.86 ± 0.08 | 0.86 ± 0.07 |
+| 0.8 | 284 | 18.0, 22.1 | 0.84 ± 0.03 ± 0.05 | 0.88 ± 0.04 ± 0.06 | 0.82 ± 0.03 ± 0.03 | 0.84 ± 0.04 ± 0.04 | 0.89 ± 0.07 | 0.84 ± 0.06 |
+| 0.9 | 309 | 20.3, 25.7 | 0.80 ± 0.03 ± 0.04 | 0.83 ± 0.04 ± 0.05 | 0.81 ± 0.03 ± 0.02 | 0.82 ± 0.04 ± 0.03 | 0.85 ± 0.06 | 0.82 ± 0.05 |
+| 1.0 | 309 | 21.5, 27.4 | 0.76 ± 0.02 ± 0.03 | 0.77 ± 0.03 ± 0.04 | 0.78 ± 0.02 ± 0.02 | 0.78 ± 0.03 ± 0.03 | 0.80 ± 0.05 | 0.77 ± 0.04 |
+
+| weighted mean, z0 ≥ 0.3 | no penalty | penalty λ = 3 |
+|---|---|---|
+| broad component free | 0.773 ± 0.013 ± 0.035 | 0.778 ± 0.017 ± 0.041 |
+| zero beyond z0 + 1 | 0.778 ± 0.013 ± 0.018 | 0.772 ± 0.016 ± 0.023 |
+| k_max = 0.25 h/Mpc | 0.795 ± 0.011 ± 0.042 | 0.807 ± 0.014 ± 0.048 |
+| N free | 0.773 ± 0.014 ± 0.036 | 0.779 ± 0.017 ± 0.042 |
+
+The mean takes the fit errors of the windows as independent. They are not quite (the lensing noise is common,
+neighbouring maps overlap), so its fit error is a lower limit. Its response error comes from the joint
+realisations and is right for what was varied.
+
+Details of the fits, maps without penalty (the penalised maps differ little; all numbers in `data/sigma8*.json`):
+
+| z0 | χ² / data | response error: noise, α, scale | the same, zero beyond z0 + 1 | σ_8, k_max = 0.25 | σ_8, N free | N / auto-spectrum at ℓ > 900 | n_eff at b = 1, per deg² (no penalty, penalty) | auto signal / DESI normalisation | σ_8, second route |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.1 | 0 / 3 | 0.105, 0.024, 0.009 | 0.115, 0.003, 0.005 | 0.63 ± 0.32 | — | 0.50 | 233, 207 | 1.88 | 0.93 ± 0.92 |
+| 0.2 | 6 / 9 | 0.056, 0.034, 0.009 | 0.051, 0.007, 0.007 | 0.87 ± 0.13 | 0.77 ± 0.15 | 0.48 | 819, 789 | 1.55 | 1.04 ± 0.23 |
+| 0.3 | 13 / 15 | 0.042, 0.038, 0.011 | 0.036, 0.013, 0.005 | 0.75 ± 0.09 | 0.72 ± 0.10 | 0.39 | 1488, 1402 | 1.33 | 0.91 ± 0.17 |
+| 0.4 | 22 / 21 | 0.026, 0.040, 0.019 | 0.026, 0.015, 0.017 | 0.70 ± 0.07 | 0.69 ± 0.08 | 0.69 | 1032, 835 | 1.21 | 0.74 ± 0.11 |
+| 0.5 | 24 / 24 | 0.024, 0.038, 0.015 | 0.018, 0.015, 0.010 | 0.74 ± 0.07 | 0.68 ± 0.07 | 0.48 | 1583, 1005 | 1.39 | 0.80 ± 0.11 |
+| 0.6 | 23 / 27 | 0.032, 0.042, 0.017 | 0.028, 0.016, 0.007 | 0.81 ± 0.07 | 0.76 ± 0.06 | 0.55 | 1492, 920 | 1.41 | 0.90 ± 0.13 |
+| 0.7 | 39 / 33 | 0.034, 0.048, 0.019 | 0.026, 0.019, 0.007 | 0.87 ± 0.07 | 0.86 ± 0.07 | 0.67 | 1185, 564 | 1.45 | 1.03 ± 0.15 |
+| 0.8 | 37 / 36 | 0.031, 0.042, 0.005 | 0.024, 0.017, 0.007 | 0.85 ± 0.06 | 0.85 ± 0.06 | 0.72 | 1693, 658 | 1.45 | 1.02 ± 0.12 |
+| 0.9 | 29 / 39 | 0.026, 0.033, 0.003 | 0.020, 0.013, 0.007 | 0.82 ± 0.05 | 0.80 ± 0.05 | 0.63 | 3829, 1435 | 1.40 | 0.95 ± 0.09 |
+| 1.0 | 34 / 39 | 0.018, 0.024, 0.005 | 0.015, 0.009, 0.004 | 0.77 ± 0.04 | 0.76 ± 0.04 | 0.64 | 6146, 2019 | 1.32 | 0.88 ± 0.06 |
+
+- **The fits are acceptable**: χ² is at most 41 for 39 data, except at z0 = 0.7 (39 for 33).
+- **ACT against Planck.** The two agree in every window; ACT is lower at z0 = 0.4 to 0.6 (0.57 to 0.67 against
+  0.70 to 0.78) and higher at 0.8 to 0.9. The χ² of one common value over the windows is 16 for ACT alone and 4.5
+  for Planck alone (8 windows). The errors of the lensing cross-spectra from the simulations are 0.97 of the
+  Gaussian ones on average.
+- **Transfer function of the lensing maps** at ℓ < 320: 1.006 for ACT, 0.955 for Planck on its whole overlap,
+  0.979 for Planck outside ACT (errors 0.004 to 0.007 per band).
+- **Scales.** With k_max = 0.25 h/Mpc the mean rises by 0.02 to 0.03 and the windows 0.5 and 0.6 by 0.06 to
+  0.08. The non-linear matter power is scaled with σ_8² there, which is not right, so this is a check of
+  stability and not a better number.
+- **Noise.** With N free the values move by less than 0.01 from z0 = 0.5, by +0.01 at 0.4 and by −0.05 at 0.2
+  and 0.3, where the free fit puts N below zero. The fitted N is 0.4 to 0.75 of the auto-spectrum at ℓ > 900.
+  As a density at b = 1 this is 800 to 6,100 objects per deg² without penalty and 560 to 2,000 with it
+  (z0 from 0.2).
+- **Budget of the response error.** α dominates (0.02 to 0.05), then the noise of the grid measurement (0.02 to
+  0.04), then the scale of the LRG and BGS windows (below 0.02 without penalty, up to 0.04 with it at 0.6 to
+  0.7). Without a far tail the part of α halves.
+
+### Spectra and fits
+
+![auto](figures/s8_02_auto_lam3ft_s0.png)
+
+Penalised maps; `figures/s8_02_auto_lam0ft_s0.png` for the others. The signal model, fitted on the grey bands
+only, falls below the measurement at high ℓ in every window: the flat part is not all white noise, or the
+non-linear model is too low (most likely both; see the cross-spectra below).
+
+![lensing](figures/s8_03_lensing_lam3ft_s0.png)
+
+Penalised maps; `figures/s8_03_lensing_lam0ft_s0.png` for the others. The fits made on the grey bands describe
+the cross-spectra out to ℓ = 600.
+
+![response](figures/s8_01_response_lam3ft_s0.png)
+
+The response model through the grid of DESI windows (`figures/s8_01_response_lam0ft_s0.png` for the maps without
+penalty). χ² is 9 to 40 for 21 or 22 degrees of freedom; the largest are z0 = 0.7, 0.9 and 1.0.
+
+### The maps against each other
+
+![cross](figures/s8_04_cross_lam3ft_s0.png)
+
+All 45 pairs of the penalised maps (`figures/s8_04_cross_lam0ft_s0.png` for the others). Blue: the prediction
+√(p2_i p2_j) ∫ r_i r_j w_ℓ from the two auto-spectrum fits and the two responses. Orange: with
+O_ij √(N_i N_j) added, O_ij the overlap of the two responses.
+
+![crossamp](figures/s8_06_crossamp.png)
+
+Amplitude of the measurement in units of the prediction on the linear bands of the lower window.
+
+- **Neighbours (0.1 apart).** Signal only: 0.91 to 1.08 up to the pair 0.6 × 0.7, 1.16 to 1.25 above. With the white parts
+  at the same overlap: 0.89 to 1.05 everywhere, and the orange line follows the measurement to ℓ = 1100. So
+  the flat part of the auto-spectra behaves like the shot noise of galaxies that both maps see, not like noise of
+  the instrument, which would not know about redshift.
+- **The same in correlation coefficients:** neighbouring penalised maps correlate at 0.58 to 0.79 at ℓ < 200 and
+  at 0.47 to 0.69 at ℓ > 800 (without penalty: 0.60 to 0.88 and 0.48 to 0.79).
+- **0.2 to 0.4 apart, without penalty:** 0.7 to 1.1 of the prediction where it can be tested, rising with
+  redshift (0.72 ± 0.06 for 0.3 × 0.5, 0.97 ± 0.03 for 0.5 × 0.7, 1.17 ± 0.02 for 0.7 × 0.9).
+- **0.2 to 0.4 apart, with penalty:** lower, 0.5 to 0.9 of the prediction for pairs 0.3 apart
+  (0.56 ± 0.11 for 0.5 × 0.8), and the cross-spectra of pairs such as 0.6 × 0.9 and 0.7 × 1.0 turn negative
+  above ℓ = 300. The penalty decorrelates the maps beyond what their responses on linear scales say.
+- **Far pairs** are consistent with zero and with the small predictions. No pair 0.5 or more apart has a
+  correlation above 0.07 at ℓ < 200.
+- The two maps of a window correlate at 0.94 to 1.00 with each other at ℓ < 200.
+
+### The two normalisations of the response
+
+![routes](figures/s8_08_routes.png)
+
+The grid data give the response in the units of the map, R = √A b r, because the DESI biases behind them were
+fitted in the fiducial cosmology. So p2 = b² A is known without the auto-spectrum, and σ_8 follows from the
+lensing cross-spectrum alone (open squares, last column of the second table). This route needs no N, but it
+scales as 1 / f.
+
+- With f = 0.85 the auto-spectrum holds 1.2 to 1.5 times the signal that the response against DESI implies, and
+  the second route gives σ_8 = 0.74 to 1.03 (z0 = 0.3 to 1.0), on average 0.90.
+- With f = 1 the two normalisations agree at z0 = 0.3 to 0.8 (ratio 0.87 to 1.05) and the two routes give the
+  same σ_8.
+- At z0 = 0.9 and 1.0 the peak of the response is measured with quasars, f does not enter, and the ratio is still
+  1.3 to 1.4.
+- Two readings, which these data do not separate: (a) the LRG and BGS windows are not overestimates (f = 1) and
+  the quasar windows give a response about 15% too low; (b) f is about 0.85 and the auto-spectra hold 40% more
+  large-scale power than the maps' response to matter explains, in which case the σ_8 of the first route is
+  about 18% too low. Reading (a) leaves σ_8 near 0.78; reading (b) puts it near 0.90.
+
+### Systematics templates
+
+![templates](figures/s8_07_templates.png)
+
+- Correlation of the maps with the templates before deprojection, rms over the bands with ℓ < 320: `rms` 0.03 to
+  0.12 (largest at low redshift), `nhits` and `valid` up to 0.08 to 0.09 at z0 = 1.0, the others below 0.06.
+- Variance removed from a map: 2.9% at z0 = 0.1, 0.9% at 0.4, 0.02 to 0.4% from 0.5.
+- Auto-spectrum without / with deprojection at ℓ < 320: up to 1.08 at z0 = 0.1, up to 1.03 from 0.4, 1.00 at
+  0.9. The bias of the deprojection is below 0.2%.
+- Lensing cross-spectra: rms change of 0.03 to 0.45 error bars per band.
+
+## Limits
+
+- Training and validation areas only (9,086 deg²; ACT overlap 3,019 deg²). Not the whole sky, not the test area.
+- The response is measured on the training area with DESI and applied to the training and validation areas.
+- Gaussian covariances; no covariance between windows in the mean.
+- The amplitude is fitted as σ_8² times the fiducial non-linear power. At k < 0.15 h/Mpc this is close; at 0.25
+  it is not.
+- N is held between zero and the high-ℓ plateau; the cross-spectra show that the plateau is largely correlated
+  between maps, so "white noise" is a description and not an identification.
+- z0 = 0.1 and 0.2 have 1 and 3 bands below k = 0.15 h/Mpc; Limber and the linear regime both fail first there.
+- The magnification of a map's own sources is part of r(z) by construction; the magnification of the quasars is
+  taken out with one α.
+- One seed per map; maps not fully converged (see the summary).
+
+## What was done
+
+**Spectra** (`spherexpump/nn/spectra.py`, `scripts/nn_spectra.sh`, job 62363840, one CPU node, 15 minutes). NaMaster
+3.0 on the maps averaged to NSIDE 1024, band-limited to ℓ ≤ 1535, 33 bands from ℓ = 30 (width 16 below ℓ = 110,
+25 to ℓ = 310, 50 to ℓ = 1110). The mask of a map is the fraction of valid training and validation blocks in
+the pixel, without apodisation. Measured:
+
+- the auto-spectrum of every map and the cross-spectrum of every pair of maps of a run (45 pairs per run);
+- the cross-spectrum of every map with the lensing convergence of ACT DR6 (3,019 deg² inside its mask), of Planck
+  PR4 (8,670 deg²), and of Planck outside the ACT mask (5,812 deg², independent of the ACT measurement);
+- for each lensing configuration the transfer function of the reconstruction from 200 simulation pairs with the
+  mask of the analysis; the cross-spectra are divided by it;
+- Gaussian covariances from NaMaster with the measured spectra: auto-spectra, cross-spectra of pairs, lensing
+  cross-spectra, and lensing cross against auto.
+
+**Templates projected out of every map** (NaMaster deprojection, each template standardised inside the mask): the
+mean number of SPHEREx exposures (`nhits`), the rms of the noise-scaled spectra of the block (`rms`), the fraction
+of channel-pixels with data (`valid`), log stellar density from Gaia (`stars`), SFD E(B−V) (`ebv`), and
+1 / |sin(ecliptic latitude)| as a proxy for zodiacal light (`zodi`). The fraction of flagged pixels is zero
+everywhere in this set (the cache was made without the pipeline flags) and was left out. The bias of the
+deprojection is removed for the auto-spectra and the lensing cross-spectra, not for the cross-spectra of pairs.
+
+**Response model** (`spherexpump/nn/sigma8.py`). Per map, r(z) = a Gaussian core with free centre and width plus
+broad Gaussians of width 0.25 centred 0.5 below and 0.4, 0.8, 1.3 and 2.0 above z0, with free amplitudes of
+either sign. It is fitted through the grid of DESI windows (BGS to z = 0.4, LRG 0.5 to 0.8, quasars from 0.9;
+training area, k < 0.15 h/Mpc), so the averaging over the windows and the magnification of the quasars
+(α = −1.43 ± 0.36) are part of the fit. The LRG and BGS windows are upper limits; the true response is taken to
+be f times the measured one, f = 0.85 centrally.
+
+**Fit per map.** Limber, non-linear matter power of the fiducial cosmology (σ_8 = 0.8138):
+
+    C^{κm}_ℓ = p1 ∫ dz r W_cmb w_ℓ        C^{mm}_ℓ = p2 ∫ dz r² w_ℓ + N        ∫ r dz = 1
+
+with p1 = b A, p2 = b² A and A = (σ_8 / 0.8138)². The three numbers enter linearly; the fit is a generalised least
+squares over the bands with ℓ ≤ k_max χ(z0), k_max = 0.15 h/Mpc, through the band-power windows, with the
+covariance between the lensing cross-spectra and the auto-spectrum. σ_8 = 0.8138 p1 / √p2.
+
+**Uncertainty of the response.** 200 joint realisations of all maps: the grid data moved by their jackknife
+covariance (the same combination of cells for all maps), α drawn from −1.43 ± 0.36, and the scale f of the LRG
+and of the BGS windows drawn uniformly from 0.7 to 1.0. Each is fitted again; the scatter of σ_8 is σ_nz and
+σ_total² = σ_fit² + σ_nz². One ingredient at a time gives the budget.
+
+**Choices I made where the plan left a question open** (all can be switched):
+
+1. *Noise of the auto-spectrum.* The plan has N free. With 1 to 8 linear bands it is not determined (z0 = 0.3:
+   N = −5 ± 3 × 10⁻⁹ against 2.4 × 10⁻⁹ of total power at ℓ = 1000). N is therefore kept between zero and the
+   measured auto-spectrum at ℓ > 900, where the spectrum is flat (as a Gaussian prior with the mean and rms of
+   that range). `--nprior 0` gives the free fit.
+2. *Far tail of the response* (question 1 of the plan). Both variants are run: the broad component free at all
+   redshifts, and no broad component beyond about z0 + 1 (`--cut 1`).
+3. *Scale of the LRG and BGS windows* (question 2): 0.7 to 1.0, as proposed in the plan.
+4. *Which map per window* (question 3): both are carried through.
+
+## Where things are
+
+| what | where |
+|---|---|
+| spectra, windows, covariances | `data/spectra_prodw.npz` (from `$PSCRATCH/spherex_ls/nn/prodw/runs/spectra/`) |
+| fits | `data/sigma8.json`, `sigma8.npz` (broad component free), `sigma8_cut.*` (zero beyond z0 + 1), `sigma8_k25*` (k_max = 0.25 h/Mpc), `sigma8_nfree.*` (N free) |
+| response grid | `reports/nn_prod/data/xkern/` |
+| code | `spherexpump/nn/spectra.py`, `spherexpump/nn/sigma8.py`, `scripts/nn_spectra.sh`, `scripts/make_sigma8_plots.py` |
+
+To remake everything locally from the spectra file:
+
+    D=reports/nn_sigma8/data; X=reports/nn_prod/data/xkern
+    python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D
+    python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D --cut 1 --tag _cut
+    python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D --kmax 0.25 --tag _k25
+    python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D --nprior 0 --tag _nfree
+    python scripts/make_sigma8_plots.py $D/spectra_prodw.npz $D reports/nn_sigma8/figures "" _cut

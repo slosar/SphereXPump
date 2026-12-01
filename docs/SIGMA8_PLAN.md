@@ -1,7 +1,14 @@
 # Plan: sigma_8 from the maps, CMB lensing and the redshift response
 
-Written 2026-11-30 from the discussion with the user. Nothing in sections 3 to 5 is implemented yet. State of the
-runs: `NN_TODO.md` ("In flight"); results so far: `reports/nn_prod/report.md`.
+Written 2026-11-30 from the discussion with the user. State of the runs: `NN_TODO.md` ("In flight"); maps:
+`reports/nn_prod/report.md`.
+
+**2026-12-01: sections 1, 4 and 5 are implemented for the ten narrow windows below z = 1** on the training and
+validation areas (`spherexpump/nn/spectra.py`, `spherexpump/nn/sigma8.py`; results `reports/nn_sigma8/report.md`).
+Where this plan left a choice open the code has a switch and the report says what was used: N bounded by the
+high-l plateau (`--nprior`), far tail free or cut (`--cut`), scale of the LRG and BGS windows 0.7 to 1.0. The broad
+component of section 4 is a set of fixed Gaussians of width 0.25 with free amplitudes. The second route of section 6
+is computed as a check. Not done: whole-sky maps, the wide windows, covariance between slices.
 
 ## 1. The measurement
 

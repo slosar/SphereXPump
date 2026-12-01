@@ -118,6 +118,25 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
 - When they are back: evaluation (`nn_prod_eval.sh` with `NAME=prodh` and the thirteen windows), the response
   (`nn_xkernel.sh`; the grid of quasar windows ends at z = 2.9 and has to be extended for the windows 2.0 and 2.5:
   `--prep` into a new `OUT` with a larger zmax), report.
+- **sigma_8 on the maps below z = 1 (user, 2026-12-01: implement the plan on what we have; all auto- and
+  cross-spectra with fits; NaMaster with nhits and other templates projected out; the maps against each other and
+  against the prediction from auto-spectra and n(z) overlaps). Done: `reports/nn_sigma8/report.md`.**
+  - Spectra: job 62363840 (`scripts/nn_spectra.sh`, debug queue, 18 min), training and validation areas (9,086 deg2;
+    ACT 3,019 deg2), templates nhits, rms, valid, stars, ebv, zodi; file `reports/nn_sigma8/data/spectra_prodw.npz`.
+  - sigma_8 per window from C^{kappa m} and C^{mm} (ACT + Planck outside ACT, k < 0.15 h/Mpc), z0 = 0.3 to 1.0:
+    0.65 to 0.89, total errors 0.04 to 0.10; weighted mean 0.773 +- 0.013 (fit) +- 0.035 (response) without penalty,
+    0.778 +- 0.017 +- 0.041 with it; with the response set to zero beyond z0 + 1: 0.778 +- 0.013 +- 0.018. Fiducial
+    0.814. The fit error of the mean ignores the covariance between windows.
+  - Cross-spectra of neighbouring maps agree with the prediction (0.89 to 1.05) once the white part of the
+    auto-spectra gets the same overlap: the plateau at high l is shared between maps, so it is not instrument noise.
+    Windows 0.5 or more apart: |r| <= 0.07. Penalised maps 0.3 apart are less correlated than their responses predict.
+  - Open: the signal of the auto-spectrum is 1.2 to 1.5 times the square of the response against DESI for f = 0.85
+    (0.87 to 1.06 for f = 1), and 1.3 to 1.4 at z0 = 0.9 and 1.0 where quasars set the normalisation. Either the
+    quasar-based response is about 15% low, or the auto-spectra hold 40% extra large-scale power and sigma_8 above
+    is 18% low.
+  - Choices of mine to be confirmed by the user: N kept between zero and the high-l plateau; f = 0.85 (0.7 to 1.0);
+    both tail variants shown (I would use the cut: same assumption as the anchor of alpha, half the response error).
+  - Not done: whole-sky maps (most of ACT is outside the DESI area), covariance between windows, the wide windows.
 - **Convergence of the runs at 300 steps (user's question).** The learning rate follows a cosine from 2e-3 to 1e-4 over
   the 300 steps, so the curve flattens by construction: the validation score gains 0.0003 to 0.0027 over the last 50
   steps. The 120 further steps at 1e-3 (`lam0ft`) then add 0.013 at z0 = 0.1, 0.002 to 0.007 at 0.2 to 0.9, nothing

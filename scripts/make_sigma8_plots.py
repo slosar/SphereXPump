@@ -11,6 +11,7 @@ and for all runs together:
   s8_05_sigma8     sigma_8 per window (with `other tag`: the second variant of the fit next to the first)
   s8_06_crossamp   amplitude of the measured cross-spectra in units of the prediction, and the correlation coefficients
   s8_07_templates  correlation of the maps with the systematics templates and what the deprojection changes
+  s8_08_routes     sigma_8 with the normalisation of the response from the auto-spectrum and from DESI
 Nothing here uses the test area."""
 import json
 import os
@@ -129,6 +130,7 @@ def main():
                 ax.errorbar(leff[sel], (leff * cl)[sel], (leff * e)[sel], fmt="o", ms=1.8, color=INK, elinewidth=0.5, lw=0, zorder=3)
                 k = f"cross_pred_{run}_{i}_{j}"
                 if k in A:
+                    ax.plot(leff[sel], (leff * A[k.replace("pred", "predn")])[sel], color=SER[1], lw=1.0)
                     ax.plot(leff[sel], (leff * A[k])[sel], color=SER[0], lw=1.1)
                 ax.set(xscale="log", xlim=(leff[0] * 0.8, 1200))
                 ax.tick_params(labelsize=6)
@@ -137,8 +139,8 @@ def main():
                 ax.text(0.96, 0.9, f"{z0s[i]} x {z0s[j]}", transform=ax.transAxes, ha="right", va="top", fontsize=7)
                 if j == nz - 1:
                     ax.set_xlabel("l", fontsize=7)
-        fig.suptitle(f"Cross-spectra of all pairs of maps, l x C_l, {lab}; line: prediction from the two auto-spectrum fits and the overlap of the responses; "
-                     f"grey: bands with {what.split(';')[0]} of the lower window", fontsize=9.5, x=0.01, ha="left")
+        fig.suptitle(f"Cross-spectra of all pairs of maps, l x C_l, {lab}. Blue: prediction from the two auto-spectrum fits and the overlap of the responses;\n"
+                     f"orange: with the white parts added at the same overlap; grey: bands with {what.split(';')[0]} of the lower window", fontsize=10, x=0.01, ha="left")
         fig.savefig(os.path.join(out, f"s8_04_cross_{run}.png"))
         plt.close(fig)
 
@@ -170,19 +172,48 @@ def main():
     # ---- amplitude of the cross-spectra and correlation coefficients
     from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
     div = LinearSegmentedColormap.from_list("div", ["#1b64be", "#84b9f3", "#efefef", "#f6a57b", "#c9501a"])
-    fig, axs = plt.subplots(1, len(runs), figsize=(5.4 * len(runs), 4.9), constrained_layout=True, squeeze=False)
+    fig, axs = plt.subplots(2, len(runs), figsize=(5.4 * len(runs), 9.6), constrained_layout=True, squeeze=False)
     for ir, run in enumerate(runs):
-        ax, amp, err = axs[0, ir], A[f"cross_amp_{run}"], A[f"cross_err_{run}"]
-        im = ax.imshow(np.ma.masked_invalid(amp.T), cmap=div, norm=TwoSlopeNorm(1.0, 0.0, 2.0), origin="upper")
-        for i in range(nz):
-            for j in range(nz):
-                if np.isfinite(amp[i, j]):
-                    ax.text(i, j, f"{amp[i, j]:.2f}\n±{err[i, j]:.2f}", ha="center", va="center", fontsize=5.8, color=INK)
-        ax.set(xticks=range(nz), yticks=range(nz), xticklabels=z0s, yticklabels=z0s, xlabel="lower window", ylabel="upper window", title=RUNLAB.get(run, run))
-        ax.grid(False)
-    fig.colorbar(im, ax=axs.ravel().tolist(), shrink=0.7, label="measured / predicted")
-    fig.suptitle(f"Cross-spectra of pairs of maps: amplitude of the measurement in units of the prediction ({what.split(';')[0]} of the lower window)", fontsize=9.5, x=0.01, ha="left")
+        for a, (key, ttl) in enumerate((("cross_amp", "signal only"), ("cross_ampn", "signal + white parts at the same overlap"))):
+            ax, amp, err = axs[a, ir], A[f"{key}_{run}"], A[f"cross_err_{run}"]
+            amp = np.where(err < 0.5, amp, np.nan)                               # pairs whose prediction is too small to test are left blank
+            im = ax.imshow(np.ma.masked_invalid(amp.T), cmap=div, norm=TwoSlopeNorm(1.0, 0.0, 2.0), origin="upper")
+            for i in range(nz):
+                for j in range(nz):
+                    if np.isfinite(amp[i, j]):
+                        ax.text(i, j, f"{amp[i, j]:.2f}\n±{err[i, j]:.2f}", ha="center", va="center", fontsize=5.8, color=INK)
+            ax.set(xticks=range(nz), yticks=range(nz), xticklabels=z0s, yticklabels=z0s, xlabel="lower window", ylabel="upper window",
+                   title=f"{RUNLAB.get(run, run)}: {ttl}")
+            ax.grid(False)
+    fig.colorbar(im, ax=axs.ravel().tolist(), shrink=0.5, label="measured / predicted")
+    fig.suptitle(f"Cross-spectra of pairs of maps: amplitude of the measurement in units of the prediction ({what.split(';')[0]} of the lower window); "
+                 "blank: error above 0.5", fontsize=9.5, x=0.01, ha="left")
     fig.savefig(os.path.join(out, "s8_06_crossamp.png"))
+    plt.close(fig)
+
+    # ---- the two routes
+    fig, axs = plt.subplots(1, 2, figsize=(11.5, 3.9), constrained_layout=True)
+    ax = axs[0]
+    ax.axhline(s8f, color=INK2, lw=0.9, ls=(0, (4, 2)))
+    for ir, run in enumerate(runs):
+        x = [J["maps"][f"{run} {z0}"]["data"]["act+planck_noact"] for z0 in z0s]
+        zz = np.array(z0s)
+        ax.errorbar(zz - 0.012 + 0.024 * ir, [y["sigma8"] for y in x], [y["err_total"] for y in x], fmt="o", ms=4, color=SER[ir], elinewidth=0.9, lw=0,
+                    label=f"{RUNLAB.get(run, run)}: lensing cross and auto-spectrum")
+        ax.errorbar(zz - 0.012 + 0.024 * ir, [y["sigma8_desi"] for y in x], [np.hypot(y["sigma8_desi_err_fit"], y["sigma8_desi_err_nz"]) for y in x], fmt="s", ms=4,
+                    mfc="white", color=SER[ir], elinewidth=0.9, lw=0, label=f"{RUNLAB.get(run, run)}: lensing cross and the DESI normalisation (f = {J['f_central']})")
+    ax.set(xlabel="window centre z0", ylabel="sigma_8", ylim=(0.2, 1.8), title="Two routes to sigma_8 (ACT + Planck outside ACT)")
+    ax.legend(fontsize=6.8, loc="upper right")
+    ax = axs[1]
+    ax.axhline(1, color=INK2, lw=0.8)
+    ax.axhline(J["f_central"] ** 2, color=INK2, lw=0.8, ls=(0, (1, 1.5)))
+    ax.text(z0s[0] - 0.04, J["f_central"] ** 2 - 0.07, "value if the auto-spectrum agreed with f = 1", fontsize=7, color=INK2)
+    for ir, run in enumerate(runs):
+        ax.plot(z0s, [J["maps"][f"{run} {z0}"]["data"]["act+planck_noact"]["p2_over_desi"] for z0 in z0s], "o-", ms=4, color=SER[ir], label=RUNLAB.get(run, run))
+    ax.set(xlabel="window centre z0", ylabel="ratio", ylim=(0, 2.1), title=f"Signal of the auto-spectrum / (response against DESI)², f = {J['f_central']}")
+    ax.legend(fontsize=7.5)
+    fig.suptitle(f"Normalisation of the response from the auto-spectrum and from DESI; {what}", fontsize=9.5, x=0.01, ha="left")
+    fig.savefig(os.path.join(out, "s8_08_routes.png"))
     plt.close(fig)
 
     # ---- templates
