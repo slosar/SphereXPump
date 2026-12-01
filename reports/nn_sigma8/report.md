@@ -170,6 +170,48 @@ scales as 1 / f.
   large-scale power than the maps' response to matter explains, in which case the σ_8 of the first route is
   about 18% too low. Reading (a) leaves σ_8 near 0.78; reading (b) puts it near 0.90.
 
+### Checks on the normalisation (added 2026-12-01 after discussion with the user)
+
+The comparison above does not involve σ_8. With R_est = √A R_true (the DESI biases are fiducial), ∫ R_est² w_fid is
+the clustering part of the map's auto-spectrum whatever A is: the test is C^mm(signal) = (C^mg)² / C^gg(signal),
+that is, whether the map without its white noise and the galaxies without their shot noise are fully correlated.
+The estimator of the response assumes C^mg = b_m b_g P with no noise term; a shot noise shared by the map and the
+galaxies (the map sees the galaxies themselves) adds to C^mg and raises the response. The factor f stood for
+that.
+
+**Correction.** At z0 = 0.9 the peak of the response sits on LRG windows (0.7, 0.8) and quasar windows (0.9, 1.0),
+so f does enter there, contrary to the text above. Auto signal over (response against DESI)², recomputed with
+f = 1, without / with penalty: 0.96 / 0.96 (z0 = 0.3), 0.87 / 0.89, 1.00 / 1.02, 1.02 / 1.05, 1.05 / 1.06, 1.09 / 1.09
+(0.8), 1.15 / 1.19 (0.9), 1.23 / 1.39 (1.0). The ratio grows as quasars take over the normalisation.
+
+**Where the LRG excess is.** The response on the grid windows at z = 0.9 and 1.0, where LRGs and quasars both
+exist (training area, k < 0.15 h/Mpc, maps without penalty, in units of the quasar estimate with its own
+noise-subtracted auto-spectrum):
+
+| estimate | z = 0.9 | z = 1.0 |
+|---|---|---|
+| quasars through the LRG × quasar cross-spectrum (no shot noise anywhere; the same for every map) | 1.03 ± 0.08 | 1.07 ± 0.07 |
+| LRG, own auto-spectrum: map z0 = 1.0 | 1.06 ± 0.08 | 1.25 ± 0.09 |
+| LRG, own auto-spectrum: map z0 = 0.9 | 1.19 ± 0.09 | 1.47 ± 0.11 |
+| LRG, own auto-spectrum: map z0 = 0.8 | 1.27 ± 0.11 | 1.81 ± 0.22 |
+| LRG through the LRG × quasar cross-spectrum: map z0 = 0.9 | 1.14 ± 0.09 | 1.46 ± 0.12 |
+
+- The quasar normalisation does not depend on the shot-noise subtraction of the quasars (3 to 7% ± 8%).
+- The LRG excess is in the cross-spectrum of the map with the LRGs, not in the LRG auto-spectrum: it is the same
+  whether the LRG auto-spectrum or the LRG × quasar cross-spectrum is the denominator.
+- It depends on the map and is largest where the response of the map is small (the wing of the z0 = 0.8 map),
+  and larger at z = 1.0, where the LRG shot noise is larger: an additive term, as a shared shot noise would give.
+
+**How much of the auto-spectrum could be white noise.** If N is set to the whole plateau at ℓ > 900 (its upper
+limit), p2 falls by 3 to 11% and σ_8 rises by 0.01 to 0.03 per window. At z0 = 1.0 the auto signal is then still
+1.1 to 1.24 times the quasar-normalised response squared.
+
+**Reading.** The quasar normalisation holds, the LRG (and presumably BGS) windows are raised by a noise term
+shared with the map, and the auto-spectra then hold more large-scale power than the response to matter explains
+(by 10 to 40% at z0 = 1.0; below z = 0.9 the size is not known because only LRG and BGS windows exist). If so, σ_8
+from the first route is low by half that. Not done: the white term of C^mg measured from its dependence on ℓ in
+place of f (the band-resolved sums are in the `xkernel_<ztag>.npz` files on scratch).
+
 ### Systematics templates
 
 ![templates](figures/s8_07_templates.png)
