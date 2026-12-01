@@ -12,6 +12,7 @@ and for all runs together:
   s8_06_crossamp   amplitude of the measured cross-spectra in units of the prediction, and the correlation coefficients
   s8_07_templates  correlation of the maps with the systematics templates and what the deprojection changes
   s8_08_routes     sigma_8 with the normalisation of the response from the auto-spectrum and from DESI
+  s8_09_corr       correlation of sigma_8 between windows, from the spectra alone and with the response
 Nothing here uses the test area."""
 import json
 import os
@@ -158,6 +159,12 @@ def main():
                 v, ef, et = (np.array([y[q] for y in x], float) for q in ("sigma8", "err_fit", "err_total"))
                 ax.errorbar(zz, v, et, fmt="none", ecolor=SER[k], elinewidth=0.7, capsize=0)
                 ax.errorbar(zz, v, ef, fmt="osD"[k], ms=4, color=SER[k], elinewidth=1.8, lw=0, label=DSLAB[ds])
+            cj = Jx.get("combined", {}).get(f"{run} act+planck_noact", {}).get("joint")
+            if cj:                                                              # mean of the windows with their covariance
+                zc = Jx["combined"][f"{run} act+planck_noact"]["windows"]
+                ax.fill_between([min(zc) - 0.05, max(zc) + 0.05], cj["sigma8"] - cj["err"], cj["sigma8"] + cj["err"], color=SER[0], alpha=0.15, lw=0, zorder=0)
+                ax.plot([min(zc) - 0.05, max(zc) + 0.05], [cj["sigma8"]] * 2, color=SER[0], lw=1.0, zorder=0)
+                ax.text(max(zc) + 0.05, 0.27, f"mean with covariance: {cj['sigma8']:.3f} ± {cj['err']:.3f}", ha="right", fontsize=7.5, color=INK)
             ax.set(ylim=(0.2, 1.6), title=f"{RUNLAB.get(run, run)}; k < {Jx['kmax']} h/Mpc; "
                    + ("response zero beyond about z0 + 1" if Jx["cut"] else "broad component of the response free"))
             if a == len(Js) - 1:
@@ -190,6 +197,25 @@ def main():
                  "blank: error above 0.5", fontsize=9.5, x=0.01, ha="left")
     fig.savefig(os.path.join(out, "s8_06_crossamp.png"))
     plt.close(fig)
+
+    # ---- correlation of sigma_8 between windows
+    if f"corr_{runs[0]}_act+planck_noact" in A:
+        fig, axs = plt.subplots(2, len(runs), figsize=(5.2 * len(runs), 9.2), constrained_layout=True, squeeze=False)
+        for ir, run in enumerate(runs):
+            zc = [round(float(x), 2) for x in A[f"corr_z_{run}_act+planck_noact"]]
+            for a, (key, ttl) in enumerate((("corr_data", "spectra alone"), ("corr", "spectra and response"))):
+                ax, cm = axs[a, ir], A[f"{key}_{run}_act+planck_noact"]
+                im = ax.imshow(cm, cmap=div, vmin=-1, vmax=1, origin="upper")
+                for i in range(len(zc)):
+                    for j in range(len(zc)):
+                        ax.text(j, i, f"{cm[i, j]:.2f}", ha="center", va="center", fontsize=6.5, color=INK)
+                ax.set(xticks=range(len(zc)), yticks=range(len(zc)), xticklabels=zc, yticklabels=zc, xlabel="window centre z0", ylabel="window centre z0",
+                       title=f"{RUNLAB.get(run, run)}: {ttl}")
+                ax.grid(False)
+        fig.colorbar(im, ax=axs.ravel().tolist(), shrink=0.5, label="correlation of sigma_8")
+        fig.suptitle(f"Correlation of sigma_8 between windows (ACT + Planck outside ACT), from joint realisations; {what}", fontsize=9.5, x=0.01, ha="left")
+        fig.savefig(os.path.join(out, "s8_09_corr.png"))
+        plt.close(fig)
 
     # ---- the two routes
     fig, axs = plt.subplots(1, 2, figsize=(11.5, 3.9), constrained_layout=True)

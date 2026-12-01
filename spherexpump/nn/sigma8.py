@@ -46,9 +46,12 @@ prediction over the bands with l <= kmax x chi of the lower window. A second pre
 the two auto-spectra with the same overlap, O_ij sqrt(N_i N_j), O_ij = int r_i r_j / sqrt(int r_i^2 int r_j^2): what
 is expected if N is the shot noise of galaxies that both maps see.
 
-**Windows together.** Weighted mean of sigma_8 over the windows from `--zmin-comb`, weights from the total errors.
-The fit errors are taken as independent between windows (they are not quite: the lensing noise is common and
-neighbouring maps overlap); the response error of the mean comes from the joint realisations.
+**Windows together.** Weighted mean of sigma_8 over the windows from `--zmin-comb`. Two versions. The simple one
+takes the fit errors as independent between windows. The joint one (when the spectra file holds the covariance
+blocks between windows, `covj_*`) draws, in every realisation, the spectra of all windows together from their
+Gaussian covariance and the responses of all maps together as above, refits every window, and takes the covariance
+matrix of sigma_8 from the realisations (kinds `data`: spectra only, `total`: everything); the mean is the
+generalised least squares one with that matrix.
 
 Output: sigma8<tag>.json (numbers) and sigma8<tag>.npz (curves for scripts/make_sigma8_plots.py)."""
 import argparse
@@ -208,13 +211,44 @@ class Spectra:
     def sel(self, z):
         return self.S["edges"][1:] - 1 <= max(self.lfit[z], self.S["edges"][1] - 1)       # at least the first band
 
-    def fit(self, ir, iz, r, cs):
+    def data(self, ir, iz, cs):
+        s = self.sel(self.z0[iz])
+        return np.concatenate([self.S[f"cl_km_{c}"][ir, iz][s] for c in cs] + [self.S["cl_mm"][ir, iz, iz][s]])
+
+    def joint(self, ir, cs):
+        """Covariance of the data vectors of all windows of a run together (order of `data`), from the blocks between
+        windows of spectra.py: a square root M (draw = M @ unit normals) and the slice of every window. Lensing
+        configurations on different areas are independent."""
+        S, nk, sl, n = self.S, len(cs), {}, 0
+        for z in self.z0:
+            m = (nk + 1) * int(self.sel(z).sum())
+            sl[z], n = slice(n, n + m), n + m
+        C = np.zeros((n, n))
+        for i, zi in enumerate(self.z0):
+            si = self.sel(zi)
+            ni = int(si.sum())
+            for j, zj in enumerate(self.z0):
+                sj = self.sel(zj)
+                nj = int(sj.sum())
+                B = np.zeros(((nk + 1) * ni, (nk + 1) * nj))
+                for k, c in enumerate(cs):
+                    B[k * ni:(k + 1) * ni, k * nj:(k + 1) * nj] = S[f"covj_kk_{c}"][ir, i, j][np.ix_(si, sj)]
+                    B[k * ni:(k + 1) * ni, nk * nj:] = S[f"covj_km_{c}"][ir, i, j][np.ix_(si, sj)]
+                    B[nk * ni:, k * nj:(k + 1) * nj] = S[f"covj_km_{c}"][ir, j, i][np.ix_(sj, si)].T
+                B[nk * ni:, nk * nj:] = S["covj_mm"][ir, i, j][np.ix_(si, sj)]
+                C[sl[zi], sl[zj]] = B
+        C = 0.5 * (C + C.T)
+        d = np.sqrt(np.diag(C))
+        w, V = np.linalg.eigh(C / np.outer(d, d))
+        return d[:, None] * V * np.sqrt(np.maximum(w, 1e-8 * w.max())), sl, float(w.min() / w.max())
+
+    def fit(self, ir, iz, r, cs, y=None):
         """GLS of (p1, p2, N) for one map on the lensing configurations cs. Returns a dict, or None without bands."""
         S, z = self.S, self.z0[iz]
         s = self.sel(z)
         nb = int(s.sum())
         nk = len(cs)
-        y = np.concatenate([S[f"cl_km_{c}"][ir, iz][s] for c in cs] + [S["cl_mm"][ir, iz, iz][s]])
+        y = self.data(ir, iz, cs) if y is None else y
         X = np.zeros((len(y), 3))
         cov = np.zeros((len(y), len(y)))
         for k, c in enumerate(cs):
@@ -274,22 +308,34 @@ def run(a):
         shapes[key] = sh
         cen[key] = {ds: SP.fit(ir, iz, sh["r"], cs) for ds, cs in DATASETS.items()}
     # ---- realisations of the response
-    kinds = {"all": (1, 1, 1), "noise": (1, 0, 0), "alpha": (0, 1, 0), "scale": (0, 0, 1)}
+    # kinds: which ingredients move (noise of the response, alpha, scale of the LRG and BGS windows, the measured spectra).
+    # `data` and `total` draw the spectra of all windows of a run jointly from their covariance, so the realisations
+    # carry the correlation of the measurements between windows.
+    kinds = {"all": (1, 1, 1, 0), "noise": (1, 0, 0, 0), "alpha": (0, 1, 0, 0), "scale": (0, 0, 1, 0)}
+    have_joint = "covj_mm" in S.files
+    if have_joint:
+        kinds.update(data=(0, 0, 0, 1), total=(1, 1, 1, 1))
+        JN = {(run, ds): SP.joint(SP.runs.index(run), cs) for run in SP.runs for ds, cs in DATASETS.items()}
+        print("joint covariance of the spectra of all windows: smallest / largest eigenvalue of the correlation matrix "
+              + ", ".join(f"{k[0]} {k[1]} {v[2]:.1e}" for k, v in JN.items()))
+    nk = dict(all=a.nreal, total=2 * a.nreal, data=a.nreal)
     draws = {k: {key: {ds: [] for ds in DATASETS} for key in keys} for k in kinds}
     rdraw = {key: [] for key in keys}
     ddraw = {key: {ds: [] for ds in DATASETS} for key in keys}
-    for kind, (jn, ja, js) in kinds.items():
-        for _ in range(a.nreal if kind == "all" else max(a.nreal // 2, 2)):
+    for kind, (jn, ja, js, jd) in kinds.items():
+        for _ in range(nk.get(kind, max(a.nreal // 2, 2))):
             xi = rng.standard_normal(RS.ncell) if jn else None
             al = RS.alpha + (rng.standard_normal() * RS.alpha_err if ja else 0.0)
             fl, fb = (rng.uniform(*F_RANGE), rng.uniform(*F_RANGE)) if js else (F_CENTRAL, F_CENTRAL)
+            eps = {k: v[0] @ rng.standard_normal(v[0].shape[1]) for k, v in JN.items()} if jd else None
             for key in keys:
                 ir, iz = SP.runs.index(key[0]), SP.z0.index(key[1])
-                sh = RS.shape(key, a.cut, al, fl, fb, xi, x0=shapes[key]["par"])
+                sh = RS.shape(key, a.cut, al, fl, fb, xi, x0=shapes[key]["par"]) if (jn or ja or js) else shapes[key]
                 if kind == "all":
                     rdraw[key].append(sh["r"])
                 for ds, cs in DATASETS.items():
-                    ft = SP.fit(ir, iz, sh["r"], cs)
+                    y = SP.data(ir, iz, cs) + eps[key[0], ds][JN[key[0], ds][1][key[1]]] if jd else None
+                    ft = SP.fit(ir, iz, sh["r"], cs, y=y)
                     draws[kind][key][ds].append(ft["sigma8"])
                     if kind == "all":
                         ddraw[key][ds].append(th.sigma8 * ft["p1_km"] / np.sqrt(sh["p2_desi"]))
@@ -373,6 +419,26 @@ def run(a):
             w /= w.sum()
             res["combined"][f"{run} {ds}"] = dict(windows=zs, sigma8=float(w @ v), err_fit=float(np.sqrt((w ** 2 * ef ** 2).sum())),
                                                  err_nz=float(np.nanstd(w @ D)), chi2=float((((v - w @ v) ** 2) / (ef ** 2 + np.nanvar(D, axis=1))).sum()))
+            if not have_joint:
+                continue
+            # with the covariance between windows: every realisation moves the response of all maps and the spectra of
+            # all windows together; the mean is the generalised least squares one
+            T, Dd = (np.array([draws[k][run, z][ds] for z in zs]) for k in ("total", "data"))
+            ok = np.isfinite(T).all(0)
+            C, Cd, Cr = np.cov(T[:, ok]), np.cov(Dd[:, np.isfinite(Dd).all(0)]), np.cov(D[:, np.isfinite(D).all(0)])
+            iC = np.linalg.inv(C) * (ok.sum() - len(zs) - 2) / (ok.sum() - 1)                      # Hartlap factor
+            wg = iC.sum(1) / iC.sum()
+            m = float(wg @ v)
+            sig = np.sqrt(np.diag(C))
+            res["combined"][f"{run} {ds}"].update(joint=dict(
+                sigma8=m, err=float(1 / np.sqrt(iC.sum())), err_data=float(np.sqrt(wg @ Cd @ wg)), err_response=float(np.sqrt(wg @ Cr @ wg)),
+                chi2=float((v - m) @ iC @ (v - m)), weights=wg.tolist(), draws_used=int(ok.sum()), err_window=sig.tolist(),
+                err_window_data=np.sqrt(np.diag(Cd)).tolist(), corr=(C / np.outer(sig, sig)).tolist(),
+                corr_data=(Cd / np.sqrt(np.outer(np.diag(Cd), np.diag(Cd)))).tolist(),
+                # for comparison: the same weights as if the windows were independent
+                err_diag_weights=float(np.sqrt(w @ C @ w)), sigma8_diag_weights=float(w @ v)))
+            arr[f"corr_{run}_{ds}"], arr[f"corr_data_{run}_{ds}"] = C / np.outer(sig, sig), Cd / np.sqrt(np.outer(np.diag(Cd), np.diag(Cd)))
+            arr[f"cov_{run}_{ds}"], arr[f"corr_z_{run}_{ds}"] = C, np.array(zs)
     os.makedirs(a.out, exist_ok=True)
     json.dump(res, open(os.path.join(a.out, f"sigma8{a.tag}.json"), "w"), indent=1)
     np.savez(os.path.join(a.out, f"sigma8{a.tag}.npz"), **arr)
@@ -393,6 +459,15 @@ def run(a):
     print("\nweighted mean over the windows from z0 =", a.zmin_comb, "(fit errors taken as independent between windows; response error from the joint realisations):")
     for k, c in res["combined"].items():
         print(f"  {k:30s} {c['sigma8']:.3f} ± {c['err_fit']:.3f} (fit) ± {c['err_nz']:.3f} (response); chi2 of one value {c['chi2']:.1f} for {len(c['windows'])} windows")
+    if have_joint:
+        print("\nwith the covariance between windows (spectra of all windows and responses of all maps drawn together):")
+        for k, c in res["combined"].items():
+            j = c["joint"]
+            cn = np.array(j["corr"])
+            cd = np.array(j["corr_data"])
+            print(f"  {k:30s} {j['sigma8']:.3f} ± {j['err']:.3f} (data {j['err_data']:.3f}, response {j['err_response']:.3f}); chi2 {j['chi2']:.1f} for {len(c['windows'])} windows; "
+                  f"correlation of neighbouring windows {np.diag(cn, 1).min():.2f} to {np.diag(cn, 1).max():.2f} (data alone {np.diag(cd, 1).min():.2f} to {np.diag(cd, 1).max():.2f}); "
+                  f"error of the mean with independent-window weights {j['err_diag_weights']:.3f}")
     print("wrote", os.path.join(a.out, f"sigma8{a.tag}.json"))
 
 
