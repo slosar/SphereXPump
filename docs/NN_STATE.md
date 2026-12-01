@@ -4,32 +4,55 @@ Updated 2026-12-01. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-01, 07:00 PST)
+## 0. Start here (state on 2026-12-01, evening)
 
-**Two things are open.** History with all numbers: "In flight" part of `NN_TODO.md` (third round).
+Everything is committed and pushed (`origin` and `nersc`). A restart of the local machine loses only the background
+watcher of the jobs and whatever local fit was running (both are restarted with the lines below). History with all
+numbers: "In flight" part of `NN_TODO.md` (third round). Decisions of the user are listed there too.
 
-**(a) Training of three new windows beyond z = 1** (user, 2026-12-01: z0 = 1.5, 2.0, 2.5, sigma_z = 0.375, more than
-300 steps; set `prodh`). Six jobs submitted 2026-12-01 06:07 PST, 8 GPU nodes each:
+**Sixteen jobs are queued on NERSC, all 8 GPU nodes, `scripts/nn_prod.sh`:**
 
-| window | `lam0_s0`, 600 steps (1 h 58 min limit) | then `lam0ft_s0` + `lam3ft_s0`, 200 steps each (afterok) |
-|---|---|---|
-| 1.5 | 62363740 | 62363741 |
-| 2.0 | 62363742 | 62363743 |
-| 2.5 | 62363744 | 62363745 |
+| what | jobs | set | runs they make |
+|---|---|---|---|
+| (a) three new windows beyond z = 1: z0 = 1.5, 2.0, 2.5, sigma_z = 0.375; stage `lam0` with 600 steps | 62363740 (1.5), 62363742 (2.0), 62363744 (2.5) | `prodh` | `<ztag>_lam0_s0` |
+| the same, `lam0ft` + `lam3ft`, 200 steps each, afterok on the line above | 62363741, 62363743, 62363745 | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
+| (b) refinement of the ten narrow windows z0 = 0.1 to 1.0 (user: not quite converged, try harder): 300 further steps for each of the two maps | 62379707, 62379710, 62379711, 62379713, 62379714, 62379715, 62379721, 62379723, 62379727, 62379729 (z0 = 0.1 ... 1.0 in this order) | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
 
-Watch: `ssh nersc 'sacct -j 62363740,62363741,62363742,62363743,62363744,62363745 -X -o jobid,state,start,elapsed'`.
-If a `lam0` job fails its dependent never starts: cancel it and resubmit both with the lines in the "In flight" part.
-While they wait or run, pull to the NERSC checkout only commits that leave the training code alone.
-When all are done: `NAME=prodh ALLW="0.1 ... 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0 sbatch -N 4 scripts/nn_prod_eval.sh`,
-then the response (`scripts/nn_xkernel.sh` with `NAME=prodh`; the quasar grid has to reach beyond z = 2.9 for these
-windows, which needs a `--prep` into a new `OUT`), figures and a report section as for the wide windows below.
+Watch (background command; it ends when all are done or one has failed):
 
-**(b) sigma_8 on the maps below z = 1** (user, 2026-12-01: implement `docs/SIGMA8_PLAN.md` on what we have): first
-version done, waiting for the user's reading. Code: `spherexpump/nn/spectra.py` (NaMaster, on NERSC:
-`NSIM=200 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`, 18 minutes), `spherexpump/nn/sigma8.py` and
-`scripts/make_sigma8_plots.py` (local; set `OMP_NUM_THREADS=4` when several fits run side by side, a fit with 200
-realisations takes about 10 minutes). Report with numbers, figures and the commands: `reports/nn_sigma8/report.md`.
-Training and validation areas only. Open points for the user are listed there and in the "In flight" part.
+    J=62363740,62363741,62363742,62363743,62363744,62363745,62379707,62379710,62379711,62379713,62379714,62379715,62379721,62379723,62379727,62379729
+    ssh -O check nersc-ctrl                       # if it is gone, the user runs: ssh -fN nersc-ctrl
+    ssh nersc "squeue --me; sacct -j $J -X -o jobid,state,start,elapsed"
+    while true; do out=$(ssh nersc "sacct -j $J -X -n -o jobid,state,elapsed" 2>/dev/null); \
+      n=$(echo "$out" | grep -c "PENDING\|RUNNING\|COMPLETING\|REQUEUED"); \
+      if [ -n "$out" ] && [ "$n" = 0 ]; then echo "$out"; break; fi; \
+      if echo "$out" | grep -q "FAILED\|TIMEOUT\|NODE_FAIL\|OUT_OF_ME"; then echo "$out"; break; fi; sleep 600; done
+
+If a `lam0` job of (a) fails, its dependent never starts: cancel it and resubmit both (lines in the "In flight" part).
+A refinement job that fails is resubmitted alone: `NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS=<z0>
+sbatch -N 8 -t 01:58:00 --export=ALL scripts/nn_prod.sh`. While jobs wait or run, pull to the NERSC checkout only
+commits that leave the training code (`train.py`, `model.py`, `sht.py`, `common.py`) alone.
+
+**When (a) is done:** `NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0
+sbatch -N 4 --export=ALL scripts/nn_prod_eval.sh`; the response with the quasar grid extended to z = 3.4:
+`NAME=prodh ZMAX=3.5 OUT=xkern35 WINDOWS="1.5 2.0 2.5" sbatch -N 1 --export=ALL scripts/nn_xkernel.sh` (the window maps
+are made again in the new `OUT`); then figures and a report section as for the wide windows of `prodw`.
+
+**When (b) is done:** validation scores of the new runs against the old ones (last lines of
+`logs/spx_nnp-<job>_z<z0>_lam0ft2_s0.out` and `..._lam3ft2_s0.out`; old scores in the "In flight" part). If they are
+kept: evaluation (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 TAG=_ft2 WINDOWS="0.1 ... 1.0" sbatch -N 3 scripts/nn_prod_eval.sh`),
+response (`scripts/nn_xkernel.sh` with `RUNS=lam0ft2_s0,lam3ft2_s0` and an own `OUT`), spectra
+(`RUNS=lam0ft2_s0,lam3ft2_s0 NAME=prod TAG=_ft2 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`; `prod` holds the
+runs, `prodw` and `prodh` only link the first ones), and the sigma_8 fits again. Copy the new runs to project storage
+(rsync line below).
+
+**sigma_8 on the maps below z = 1** (user, 2026-12-01): first version done on the maps as they were. Code:
+`spherexpump/nn/spectra.py` (NaMaster, on NERSC: `NSIM=200 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`, 18
+minutes), `spherexpump/nn/sigma8.py` and `scripts/make_sigma8_plots.py` (local; set `OMP_NUM_THREADS=4` when several
+fits run side by side). Report with numbers, figures and all commands: `reports/nn_sigma8/report.md`. Training and
+validation areas only. Decision of the user: the sigma_8 to trust is the one from the lensing cross-spectrum and the
+auto-spectrum of the map; the mismatch with the DESI-normalised response is left for later. In progress when this
+was written: the covariance of sigma_8 between windows (see the end of the "In flight" part for its state).
 
 The second round (four wide windows of `prodw`, z0 = 1.2 to 1.8) is finished and stays as a record: section "Wide
 windows above z = 1" of `reports/nn_prod/report.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.

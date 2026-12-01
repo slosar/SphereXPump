@@ -146,6 +146,22 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
     unresolved objects and instrument noise are tangled in the maps, so no split of the data separates them; DESI x
     lensing would be the clean check but is known to be biased, because the DESI systematics weights correlate with
     kappa (they have pulled real signal from somewhere). The test area (20%) is meant for the final measurement.
+- **Refinement of the ten narrow maps, queued 2026-12-01 evening** (user: they are not quite converged, try a bit
+  harder overnight): jobs 62379707, 62379710, 62379711, 62379713, 62379714, 62379715, 62379721, 62379723, 62379727,
+  62379729 for z0 = 0.1 ... 1.0 (`NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS=<z0> sbatch -N 8
+  -t 01:58:00 scripts/nn_prod.sh`, new stages of the script). Runs `<ztag>_lam0ft2_s0` (300 steps at 1e-3 from
+  `lam0ft_s0`, no penalty) and `<ztag>_lam3ft2_s0` (the same from `lam3ft_s0` with the penalty), in set `prod`.
+  Scores to beat (validation, lam0ft / lam3ft): 0.1: 0.9058 / 0.9054; 0.2: 0.9503 / 0.9493; 0.3: 0.9052 / 0.9050;
+  0.4: 0.8460 / 0.8444; 0.5: 0.8122 / 0.8055; 0.6: 0.7967 / 0.7859; 0.7: 0.7827 / 0.7716; 0.8: 0.7619 / 0.7460;
+  0.9: 0.6812 / 0.6542; 1.0: 0.5365 / 0.4873. At z0 = 1.0 the unpenalised run was already past its best validation
+  step, so no gain is expected there.
+- **Covariance of sigma_8 between windows (user, 2026-12-01 evening):** the Monte Carlo over the response has to carry
+  the covariance of the measurements, so that neighbouring windows, which are highly correlated, are combined
+  correctly. Plan: `spectra.py` stores the Gaussian covariance blocks between different windows (lensing cross with
+  lensing cross, auto with auto, lensing cross with auto); `sigma8.py` draws the data of all windows jointly in every
+  realisation and gives the covariance matrix of sigma_8 and the mean with it. State: see the commits after a2bbec8.
+- User on the cross-spectra of pairs of maps (2026-12-01): the prediction with the white parts fully shared and the
+  one without bracket the truth, the measurement lies between them, so that comparison is fine.
 - **Convergence of the runs at 300 steps (user's question).** The learning rate follows a cosine from 2e-3 to 1e-4 over
   the 300 steps, so the curve flattens by construction: the validation score gains 0.0003 to 0.0027 over the last 50
   steps. The 120 further steps at 1e-3 (`lam0ft`) then add 0.013 at z0 = 0.1, 0.002 to 0.007 at 0.2 to 0.9, nothing
