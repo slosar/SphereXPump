@@ -1,4 +1,5 @@
 fiducial sigma_8 0.8138; 20 maps; alpha -1.43 +- 0.36; kmax 0.15 h/Mpc; broad component free; N between 0 and the auto-spectrum at l > 900
+joint covariance of the spectra of all windows: smallest / largest eigenvalue of the correlation matrix lam0ft_s0 act 4.8e-04, lam0ft_s0 planck 6.3e-04, lam0ft_s0 act+planck_noact 4.6e-04, lam3ft_s0 act 1.0e-03, lam3ft_s0 planck 1.4e-03, lam3ft_s0 act+planck_noact 1.0e-03
 
 lam0ft_s0: sigma_8 per window, data set act+planck_noact (fit error, response error, total) | act | planck | bias | chi2 / data | bands to l | C^km S/N | n_eff(b=1) per deg2 | response: centre, width, mean z, chi2 / (data - parameters) | second route: sigma_8 from C^km and the DESI normalisation of the response | signal of the auto-spectrum / DESI normalisation
   0.1   0.681 ± 0.427 ± 0.116 = 0.443 |  0.312 ± 0.737 |  0.709 ± 0.447 |  0.00885 |   0.4 /  3 |    45 |   1.6 |      233 | 0.127 0.048 0.212   9.4 / 22 |  0.934 ± 0.591 ± 0.698 |  1.88
@@ -31,4 +32,12 @@ weighted mean over the windows from z0 = 0.3 (fit errors taken as independent be
   lam3ft_s0 act                  0.773 ± 0.025 (fit) ± 0.042 (response); chi2 of one value 19.1 for 8 windows
   lam3ft_s0 planck               0.798 ± 0.019 (fit) ± 0.042 (response); chi2 of one value 5.7 for 8 windows
   lam3ft_s0 act+planck_noact     0.778 ± 0.017 (fit) ± 0.041 (response); chi2 of one value 9.6 for 8 windows
+
+with the covariance between windows (spectra of all windows and responses of all maps drawn together):
+  lam0ft_s0 act                  0.737 ± 0.045 (data 0.034, response 0.029); chi2 14.3 for 8 windows; correlation of neighbouring windows 0.57 to 0.90 (data alone 0.42 to 0.87); error of the mean with independent-window weights 0.053
+  lam0ft_s0 planck               0.747 ± 0.038 (data 0.027, response 0.028); chi2 7.0 for 8 windows; correlation of neighbouring windows 0.57 to 0.88 (data alone 0.53 to 0.81); error of the mean with independent-window weights 0.045
+  lam0ft_s0 act+planck_noact     0.739 ± 0.036 (data 0.025, response 0.027); chi2 10.4 for 8 windows; correlation of neighbouring windows 0.62 to 0.87 (data alone 0.47 to 0.84); error of the mean with independent-window weights 0.044
+  lam3ft_s0 act                  0.726 ± 0.056 (data 0.042, response 0.037); chi2 13.8 for 8 windows; correlation of neighbouring windows 0.57 to 0.80 (data alone 0.48 to 0.77); error of the mean with independent-window weights 0.060
+  lam3ft_s0 planck               0.758 ± 0.053 (data 0.030, response 0.038); chi2 6.9 for 8 windows; correlation of neighbouring windows 0.55 to 0.82 (data alone 0.50 to 0.80); error of the mean with independent-window weights 0.057
+  lam3ft_s0 act+planck_noact     0.761 ± 0.048 (data 0.027, response 0.037); chi2 10.6 for 8 windows; correlation of neighbouring windows 0.58 to 0.83 (data alone 0.39 to 0.81); error of the mean with independent-window weights 0.053
 wrote reports/nn_sigma8/data/sigma8.json

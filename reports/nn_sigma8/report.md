@@ -10,15 +10,21 @@ area has not been looked at. The maps are the ten narrow windows z0 = 0.1 to 1.0
 ## Summary
 
 - **σ_8 per window.** From z0 = 0.3 to 1.0 the eight windows give σ_8 between 0.65 and 0.89 with total errors of
-  0.04 to 0.10 each (fiducial cosmology: 0.814). Their weighted mean is **0.773 ± 0.013 ± 0.035** for the maps
-  without penalty and 0.778 ± 0.017 ± 0.041 with it (error of the fit, then of the response). The
-  windows 0.1 and 0.2 have one and three linear bands and say little.
-- **The windows agree within their errors** (χ² of one common value 7.6 and 9.6 for 8 windows), but not at
+  0.04 to 0.10 each (fiducial cosmology: 0.814). The windows 0.1 and 0.2 have one and three linear bands and say
+  little.
+- **σ_8 of neighbouring windows is strongly correlated**: 0.5 to 0.85 from the spectra alone, 0.2 to 0.5 two
+  windows apart. With the covariance between windows carried through, the mean of the eight windows is
+  **0.77 ± 0.04** for the maps without penalty with the simple weights (one over the variance of each window), and
+  0.74 ± 0.04 with the generalised least squares weights, which are partly negative. With the response set to
+  zero beyond about z0 + 1: 0.78 ± 0.03 and 0.76 ± 0.03. The first version of this report quoted
+  0.773 ± 0.013 ± 0.035 with independent windows; the error of the spectra was too small by a factor of two.
+- **The windows agree within their errors** (χ² of one common value 10.4 and 10.6 for 8 windows, with their
+  covariance), but not at
   random: 0.4 and 0.5 are low (0.65 to 0.68), 0.7 and 0.8 high (0.84 to 0.89).
 - **The response is as large an error as the spectra.** From z0 = 0.6 the uncertainty of the response is equal to
-  or larger than the error of the fit. From z0 = 0.4 its largest part is α. If the response is set to zero beyond about z0 + 1,
-  the response error of the mean falls from 0.035 to 0.018 and the mean moves by less than 0.01
-  (0.778 ± 0.013 ± 0.018).
+  or larger than the error of the fit in a window, and in the mean the two parts are equal (0.025 and 0.027).
+  From z0 = 0.4 its largest part is α. If the response is set to zero beyond about z0 + 1, the response part of
+  the mean falls to 0.016 and the mean moves by less than 0.01 with the simple weights.
 - **Lensing is detected in every window from 0.3**, at 5 to 21σ with ACT and 8 to 27σ with Planck on the linear
   bands alone (maps without penalty; 3σ and 6σ at z0 = 0.2). ACT and Planck agree.
 - **The maps against each other.** Neighbouring windows have the cross-spectrum predicted from their auto-spectra
@@ -61,16 +67,38 @@ variant of the response. Last two columns: maps without penalty, total errors.
 | 0.9 | 309 | 20.3, 25.7 | 0.80 ± 0.03 ± 0.04 | 0.83 ± 0.04 ± 0.05 | 0.81 ± 0.03 ± 0.02 | 0.82 ± 0.04 ± 0.03 | 0.85 ± 0.06 | 0.82 ± 0.05 |
 | 1.0 | 309 | 21.5, 27.4 | 0.76 ± 0.02 ± 0.03 | 0.77 ± 0.03 ± 0.04 | 0.78 ± 0.02 ± 0.02 | 0.78 ± 0.03 ± 0.03 | 0.80 ± 0.05 | 0.77 ± 0.04 |
 
-| weighted mean, z0 ≥ 0.3 | no penalty | penalty λ = 3 |
-|---|---|---|
-| broad component free | 0.773 ± 0.013 ± 0.035 | 0.778 ± 0.017 ± 0.041 |
-| zero beyond z0 + 1 | 0.778 ± 0.013 ± 0.018 | 0.772 ± 0.016 ± 0.023 |
-| k_max = 0.25 h/Mpc | 0.795 ± 0.011 ± 0.042 | 0.807 ± 0.014 ± 0.048 |
-| N free | 0.773 ± 0.014 ± 0.036 | 0.779 ± 0.017 ± 0.042 |
+**The windows together, with their covariance** (added 2026-12-01 on the user's request). The spectra file now
+holds the Gaussian covariance between different windows (auto with auto, lensing cross with lensing cross,
+lensing cross with auto). Every realisation draws the spectra of all windows together from it, and the responses
+of all maps together as before, and refits every window; the covariance matrix of σ_8 comes from 400 such
+realisations (200 for the last two rows). Checks: the scatter per window from the spectra alone reproduces the
+analytic error of the fit, and the total scatter reproduces the quadrature sum, in every window.
 
-The mean takes the fit errors of the windows as independent. They are not quite (the lensing noise is common,
-neighbouring maps overlap), so its fit error is a lower limit. Its response error comes from the joint
-realisations and is right for what was varied.
+![corr](figures/s8_09_corr.png)
+
+- Correlation of σ_8 between neighbouring windows: 0.47 to 0.84 from the spectra alone (0.39 to 0.81 with
+  penalty), 0.62 to 0.87 with the response. Two windows apart: 0.2 to 0.5 and 0.4 to 0.65. Three apart: 0.05 to
+  0.3 and 0.4 to 0.5. The response adds a common part (α moves all windows together).
+- χ² of one common value with the full matrix: 10.4 (no penalty) and 10.6 (penalty) for 8 windows.
+
+Mean over z0 = 0.3 to 1.0, ACT and Planck outside ACT. "Simple weights": one over the total variance of each
+window, with the error from the full matrix. "Least squares": weights from the inverse matrix; in brackets the
+parts from the spectra and from the response, then χ².
+
+| | no penalty, simple weights | no penalty, least squares | penalty, simple weights | penalty, least squares |
+|---|---|---|---|---|
+| broad component free | 0.773 ± 0.044 | 0.739 ± 0.036 (0.025, 0.027); 10.4 | 0.778 ± 0.053 | 0.761 ± 0.048 (0.027, 0.037); 10.6 |
+| zero beyond z0 + 1 | 0.778 ± 0.031 | 0.760 ± 0.028 (0.023, 0.016); 12.0 | 0.772 ± 0.038 | 0.765 ± 0.036 (0.026, 0.022); 11.8 |
+| k_max = 0.25 h/Mpc | 0.795 ± 0.051 | 0.741 ± 0.037 (0.019, 0.032); 8.1 | 0.807 ± 0.060 | 0.723 ± 0.046 (0.026, 0.044); 10.1 |
+| N free | 0.773 ± 0.046 | 0.727 ± 0.037 (0.026, 0.029); 8.8 | 0.779 ± 0.055 | 0.751 ± 0.049 (0.028, 0.039); 8.9 |
+
+- The least squares mean is 0.02 to 0.03 below the simple one because its weights are partly negative (for the
+  maps without penalty: +1.15 on z0 = 1.0, −0.52 on 0.9, +0.46 on 0.8, −0.33 on 0.7). This is what a least
+  squares mean does with strongly correlated values, and it leans on the off-diagonal elements of a matrix
+  estimated from 400 realisations: between two nearly identical fits (N bounded and N free, whose simple
+  means agree to 0.001) it differs by 0.012. The simple weights are the safer number; its error is right because it uses the full matrix.
+- Against the first version: the error of the mean from the spectra alone doubles (0.013 → 0.025), as it must
+  with these correlations.
 
 Details of the fits, maps without penalty (the penalised maps differ little; all numbers in `data/sigma8*.json`):
 
@@ -135,6 +163,10 @@ O_ij √(N_i N_j) added, O_ij the overlap of the two responses.
 
 Amplitude of the measurement in units of the prediction on the linear bands of the lower window.
 
+- **How to read the two lines** (user, 2026-12-01): blue has the white parts of the two auto-spectra
+  uncorrelated, orange fully shared with the overlap of the responses. Instrument noise belongs to the first,
+  shot noise of common galaxies to the second, so the truth lies between, and so do the measurements. The
+  comparison therefore supports the overlaps of the responses.
 - **Neighbours (0.1 apart).** Signal only: 0.91 to 1.08 up to the pair 0.6 × 0.7, 1.16 to 1.25 above. With the white parts
   at the same overlap: 0.89 to 1.05 everywhere, and the orange line follows the measurement to ℓ = 1100. So
   the flat part of the auto-spectra behaves like the shot noise of galaxies that both maps see, not like noise of
@@ -265,7 +297,7 @@ windows at the peak, k_max = 0.2 → 0.4 h/Mpc.
 
 - Training and validation areas only (9,086 deg²; ACT overlap 3,019 deg²). Not the whole sky, not the test area.
 - The response is measured on the training area with DESI and applied to the training and validation areas.
-- Gaussian covariances; no covariance between windows in the mean.
+- Gaussian covariances, also between windows; the covariance of σ_8 between windows is estimated from 400 realisations.
 - The amplitude is fitted as σ_8² times the fiducial non-linear power. At k < 0.15 h/Mpc this is close; at 0.25
   it is not.
 - N is held between zero and the high-ℓ plateau; the cross-spectra show that the plateau is largely correlated

@@ -1,8 +1,9 @@
 /home/anze/anaconda3/lib/python3.11/site-packages/numpy/lib/nanfunctions.py:1879: RuntimeWarning: Degrees of freedom <= 0 for slice.
   var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
-/home/anze/Dropbox/work/SphereXPump/spherexpump/nn/sigma8.py:341: RuntimeWarning: Mean of empty slice
+/home/anze/Dropbox/work/SphereXPump/spherexpump/nn/sigma8.py:387: RuntimeWarning: Mean of empty slice
   mean_draws=float(np.nanmean(draws["all"][key][ds])), b=c["b"], p=c["p"].tolist(),
 fiducial sigma_8 0.8138; 20 maps; alpha -1.43 +- 0.36; kmax 0.15 h/Mpc; broad component free; N free
+joint covariance of the spectra of all windows: smallest / largest eigenvalue of the correlation matrix lam0ft_s0 act 4.8e-04, lam0ft_s0 planck 6.3e-04, lam0ft_s0 act+planck_noact 4.6e-04, lam3ft_s0 act 1.0e-03, lam3ft_s0 planck 1.4e-03, lam3ft_s0 act+planck_noact 1.0e-03
 
 lam0ft_s0: sigma_8 per window, data set act+planck_noact (fit error, response error, total) | act | planck | bias | chi2 / data | bands to l | C^km S/N | n_eff(b=1) per deg2 | response: centre, width, mean z, chi2 / (data - parameters) | second route: sigma_8 from C^km and the DESI normalisation of the response | signal of the auto-spectrum / DESI normalisation
   0.1     nan ± nan ± nan = nan |    nan ± nan |    nan ± nan |      nan |   nan /  3 |    45 |   1.6 |      nan | 0.127 0.048 0.212   9.4 / 22 |  0.934 ± 0.591 ± 0.612 |   nan
@@ -35,4 +36,12 @@ weighted mean over the windows from z0 = 0.3 (fit errors taken as independent be
   lam3ft_s0 act                  0.773 ± 0.025 (fit) ± 0.042 (response); chi2 of one value 19.4 for 8 windows
   lam3ft_s0 planck               0.799 ± 0.019 (fit) ± 0.043 (response); chi2 of one value 5.7 for 8 windows
   lam3ft_s0 act+planck_noact     0.779 ± 0.017 (fit) ± 0.042 (response); chi2 of one value 9.7 for 8 windows
+
+with the covariance between windows (spectra of all windows and responses of all maps drawn together):
+  lam0ft_s0 act                  0.745 ± 0.045 (data 0.037, response 0.031); chi2 15.3 for 8 windows; correlation of neighbouring windows 0.58 to 0.87 (data alone 0.48 to 0.83); error of the mean with independent-window weights 0.053
+  lam0ft_s0 planck               0.766 ± 0.040 (data 0.030, response 0.030); chi2 6.3 for 8 windows; correlation of neighbouring windows 0.65 to 0.87 (data alone 0.47 to 0.88); error of the mean with independent-window weights 0.050
+  lam0ft_s0 act+planck_noact     0.727 ± 0.037 (data 0.026, response 0.029); chi2 8.8 for 8 windows; correlation of neighbouring windows 0.61 to 0.88 (data alone 0.50 to 0.86); error of the mean with independent-window weights 0.046
+  lam3ft_s0 act                  0.722 ± 0.057 (data 0.042, response 0.039); chi2 14.5 for 8 windows; correlation of neighbouring windows 0.60 to 0.81 (data alone 0.58 to 0.80); error of the mean with independent-window weights 0.060
+  lam3ft_s0 planck               0.754 ± 0.047 (data 0.030, response 0.040); chi2 7.1 for 8 windows; correlation of neighbouring windows 0.50 to 0.81 (data alone 0.39 to 0.78); error of the mean with independent-window weights 0.053
+  lam3ft_s0 act+planck_noact     0.751 ± 0.049 (data 0.028, response 0.039); chi2 8.9 for 8 windows; correlation of neighbouring windows 0.52 to 0.83 (data alone 0.57 to 0.75); error of the mean with independent-window weights 0.055
 wrote reports/nn_sigma8/data/sigma8_nfree.json
