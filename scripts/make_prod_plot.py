@@ -104,8 +104,17 @@ def main():
         ax.set_visible(False)
     for i, z in enumerate(zs):
         ax, w = axs.ravel()[i], S[z]
-        near = np.append(np.array(w["z_off"])[~np.array(w["far"])], w["z0"])      # the windows not counted as far
-        ax.axvspan(near.min() - 0.05, near.max() + 0.05, color="#efeee9", lw=0)
+        # the windows not counted as far, one band per run of neighbours (a narrow window has the wide ones
+        # within 0.7 as a second run, with far narrow windows in between)
+        zall = np.append(np.array(w["z_off"]), w["z0"])
+        isnear = np.append(~np.array(w["far"]), True)[np.argsort(zall)]
+        zall, start = np.sort(zall), None
+        for j in range(len(zall) + 1):
+            if j < len(zall) and isnear[j]:
+                start = j if start is None else start
+            elif start is not None:
+                ax.axvspan(zall[start] - 0.05, zall[j - 1] + 0.05, color="#efeee9", lw=0)
+                start = None
         ax.axhline(0, color=INK2, lw=0.8)
         ax.axvline(w["z0"], color=INK2, lw=0.8, ls=":")
         for k, r in enumerate(runs):

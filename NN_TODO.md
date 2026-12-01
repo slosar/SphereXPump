@@ -95,10 +95,9 @@ Still open:
 - Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
   two new targets.
 
-## In flight (updated 2026-11-30)
+## In flight (updated 2026-12-01)
 
-Recovery notes: `docs/NN_STATE.md`; section 0 there is the handoff of 2026-11-30 (jobs waited for, watcher, steps
-when they finish).
+Recovery notes: `docs/NN_STATE.md`, section 0. **Nothing is running or queued (2026-12-01).**
 
 **Second round, 2026-11-30 (user's comments on the production report):**
 
@@ -110,26 +109,36 @@ when they finish).
   checked array by array) and the four wide targets (job 62283726, `NAME=prodw BASE=prod Z0=1.2,1.4,1.6,1.8
   SIGMA_REL=0.15 ZMAX=3.6 scripts/nn_targets.sh`; quasars to z = 3.5). The cache, the narrow targets 0.1 to 1.0 and
   their final runs are symbolic links into `prod` (do not delete `prod` while `prodw` is in use).
-- **Queued (2026-11-30): 62284674** (`nn_prod.sh`, 32 GPU nodes, 2 h 20 min limit): the four wide windows, three
-  stages each (`lam0_s0`, `lam0ft_s0`, `lam3ft_s0`); off windows = the narrow windows at least 0.7 (2 sigma_z) below.
-  After it, by dependency: **62287912** (`nn_prod_eval.sh`, all fourteen windows of `prodw`, leak into all others)
-  and **62287913** (`nn_xkernel.sh`, the four wide windows).
+- **Done (2026-12-01): the four wide windows.** Job 62284674 (`nn_prod.sh`, 32 GPU nodes; waited 24 h 47 min, ran
+  94 min): three stages each (`lam0_s0`, `lam0ft_s0`, `lam3ft_s0`); off windows = the narrow windows at least 0.7
+  (2 sigma_z) below. Then 62287912 (`nn_prod_eval.sh`, all fourteen windows of `prodw`, leak into all others) and
+  62287913 (`nn_xkernel.sh`, the four wide windows). Report: section "Wide windows above z = 1" of
+  `reports/nn_prod/report.md`; files in `reports/nn_prod/data/bandeval_w/` and `data/xkern/`; figures
+  `prod_07_scores_wide.png`, `prod_08_leak_wide.png`, and `prod_04`, `prod_06` redone with fourteen panels.
+  - Validation score without / with penalty: 1.2: 0.5650 / 0.5595; 1.4: 0.4802 / 0.4725; 1.6: 0.4113 / 0.3981;
+    1.8: 0.3450 / 0.3276 (narrow windows of `prod`: 0.418 at 1.2, 0.381 at 1.4). Rms leak into the far windows
+    0.03 to 0.04 without and 0.01 to 0.02 with penalty.
+  - alpha is unchanged with all fourteen fits (-1.61 +- 0.14 training, -0.73 +- 0.28 validation, used -1.43 +- 0.36).
+  - Response to matter (training area, k < 0.15 h/Mpc, magnification taken out): the core follows the target; mean
+    redshift 1.38, 1.59, 1.72, 1.79 (penalised) for z0 = 1.2 to 1.8; a tail to high redshift (z0 = 1.2: 0.28 of the
+    peak at z = 2.0, 0.10 to 0.15 at 2.4 to 2.8, where the target is zero; from 2.4 up the tail is made by the
+    magnification correction, the measured correlation there is zero); the map of z0 = 1.8 peaks at z = 1.6.
+  - The new runs, the four targets and the small result files are copied to `$PROJ_DIR/SphereXPump_data/nn_prodw/`
+    (1.2 GiB; `blocks.npz` is identical to the one of `nn_prod` and was not copied again).
+  - `scripts/make_prod_plot.py`: the grey band of the leak figure is now drawn per run of neighbouring windows (it
+    covered far narrow windows for z0 = 0.6 to 0.8 in a set with wide windows; nothing changes for `prod`).
+  - `make_xkernel_plot.py` takes the tracer comparison from the fit file with the largest lmax, now z0 = 1.8;
+    `tracers_<split>.json` and `prod_05_tracers.png` were put back to the committed version (z0 = 1.0, l <= 918),
+    which the report describes. Running the script again overwrites them: `git checkout` the three files.
+- Open after the wide windows (for the user): is the tail to high redshift acceptable or should the wide windows
+  be penalised against something above them (there is no narrow target above z = 1.0 in `prodw`); are 1.6 and 1.8
+  both worth keeping, given that their responses differ by 0.07 in mean redshift; the quasar grid ends at z = 2.9,
+  which cuts the response of z0 = 1.6 and 1.8.
 - Done: multi-tracer kernel (`spherexpump/nn/xkernel.py`, window maps cached in `prodw/runs/xkern/windows_*.npz`) on
   the ten narrow windows (jobs 62285782, 62285783). Results in `reports/nn_prod/report.md`, section "Second round":
   ELG bias from the cross-spectra 15 to 18% below the stored value at z = 0.9 to 1.0; the three tracers give one
   continuous response on linear scales; LRG points are upper limits (the maps contain the LRGs themselves); a
   negative floor against quasars far above the window, of the size expected from magnification.
-- State on 2026-11-30, 12:25 PST (after a reboot of the local machine, which only lost the watcher of the jobs): all
-  three still pending, 62284674 on priority (GPU partition full: 1,749 nodes allocated, 2 idle; 12 `gpu_regular` jobs
-  with higher priority, asking for 1,416 nodes), the other two on the dependency. `sbatch --test-only` gives the same
-  start for a new 8-node job as for a new 32-node job, so splitting the job would not bring it forward. The NERSC
-  checkout is at c959e77 (documentation only since the submission). `scripts/make_prod_plot.py` is ready for a set
-  with narrow and wide windows (a pair of windows counts as far if it is far by the rule of both: 0.2 for narrow,
-  0.7 for wide; unchanged table and figures for `prod`); put the files of `prodw` in their own directory
-  (`reports/nn_prod/data/bandeval_w/`), the fifteen of `prod` stay as the record.
-- When the three jobs are back: `scp` the `bandeval_*_prod.json` of `prodw/runs` and the four new
-  `xkernel_fit_*.npz`, `make_prod_plot.py` and `make_xkernel_plot.py`, report section for the wide windows, backup
-  of the new runs to `$PROJ_DIR/SphereXPump_data/`.
 - Done (user, 2026-11-30: prepare ACT DR6 for the cross-correlations): `spherexpump/nn/kappa.py`, jobs 62289175
   (ACT), 62290208 (Planck), 62291067 (check), 62291151 (transfer functions on the whole masks). Check on the z0 = 0.5
   penalised map, training and validation areas inside both masks (2,861 deg2; inside the ACT mask 3,024 of 9,086 deg2):
@@ -148,8 +157,6 @@ when they finish).
   -1.43 +- 0.36. Quasar bias measured to z = 3.1 (job 62292297, `desi_bias_qso_z35.json`): the extrapolation in use
   holds. Found on the way: the response figure normalised each map per grid window (fixed); the maps of z0 = 0.5 to
   0.8 have a negative lobe 0.7 above z0.
-- To do when the wide windows are trained: `python -m spherexpump.nn.response` and `make_response_plot.py` on all
-  fourteen fits.
 - User, 2026-11-30: accept the error of alpha (inflated, -1.43 +- 0.36), keep the test area for the final maps.
   Next question of the user: how to carry the uncertainty of the response into sigma_8. First numbers (penalised
   maps, training area, the factor int R W_cmb w / sqrt(int R^2 w) on linear scales): magnification left in would

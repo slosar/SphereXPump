@@ -1,67 +1,52 @@
 # State of the network work and how to recover
 
-Updated 2026-11-30. This file is the place to start after any interruption. Method:
+Updated 2026-12-01. This file is the place to start after any interruption. Method:
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-11-30, 13:45 PST)
+## 0. Start here (state on 2026-12-01, 05:30 PST)
 
-Everything is committed and pushed (`origin` and `nersc`); the working tree is clean. A restart of the local machine
-loses only the background watcher of the jobs. The history of the second round, with all numbers and decisions:
-"In flight" part of `NN_TODO.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.
+**Nothing is running or queued.** The second round is finished: the four wide windows above z = 1 (set `prodw`,
+z0 = 1.2, 1.4, 1.6, 1.8, sigma_z = 0.15 (1 + z0)) are trained, evaluated and have their redshift response. Results:
+section "Wide windows above z = 1" of `reports/nn_prod/report.md`. History with all numbers: "In flight" part of
+`NN_TODO.md`. Plan for sigma_8: `docs/SIGMA8_PLAN.md`.
 
-**Waiting on three jobs** (submitted 2026-11-30 01:31 PST, all pending at 13:45 PST; the GPU partition is full):
+| what | where |
+|---|---|
+| maps per window | `$PSCRATCH/spherex_ls/nn/prodw/runs/<ztag>_lam0ft_s0` (no penalty), `<ztag>_lam3ft_s0` (penalty); z0 = 0.1 to 1.0 are links into `prod`, 1.2 to 1.8 are new |
+| copy on project storage | `$PROJ_DIR/SphereXPump_data/nn_prodw/` (1.2 GiB): the twelve new runs, the four wide targets, `target.json`, `target_kernels.npz`, the `bandeval` and `xkernel_fit` files. `blocks.npz` is the one of `nn_prod` |
+| local result files | `reports/nn_prod/data/bandeval_w/` (scores and leak, fourteen windows), `reports/nn_prod/data/xkern/` (kernel fits and response, fourteen windows) |
 
-| job | script | what | state |
-|---|---|---|---|
-| 62284674 | `nn_prod.sh`, 32 GPU nodes, 2 h 20 min | set `prodw`, wide windows z0 = 1.2, 1.4, 1.6, 1.8, stages `lam0_s0`, `lam0ft_s0`, `lam3ft_s0` | pending, priority |
-| 62287912 | `nn_prod_eval.sh`, 4 nodes | scores and leak of all fourteen windows of `prodw` | after 62284674 (afterok) |
-| 62287913 | `nn_xkernel.sh`, 1 node | multi-tracer kernel of the four wide windows | after 62284674 (afterok) |
+To remake the local figures and numbers:
 
-If 62284674 fails, the two others never start (`afterok`): cancel them, find the cause in
-`logs/spx_nnp-62284674*.out`, and resubmit with the lines in the headers of the three scripts.
+    T=$(mktemp -d); python scripts/make_prod_plot.py reports/nn_prod/data/bandeval_w $T "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3"
+    cp $T/prod_01_scores.png reports/nn_prod/figures/prod_07_scores_wide.png; cp $T/prod_02_leak.png reports/nn_prod/figures/prod_08_leak_wide.png
+    python scripts/make_xkernel_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures      # also: ... "<runs>" val lin, ... train all
+    git checkout -- reports/nn_prod/data/xkern/tracers_train.json reports/nn_prod/data/xkern/tracers_val.json reports/nn_prod/figures/prod_05_tracers.png
+    python -m spherexpump.nn.response reports/nn_prod/data/xkern --splits train,val             # and --bands all
+    python scripts/make_response_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures     # and ... "<runs>" val
 
-**1. Check the master and the queue, restart the watcher** (background command; it ends when the jobs do):
+The `git checkout` line: the tracer comparison of the report is from the z0 = 1.0 fit file (l <= 918);
+`make_xkernel_plot.py` takes the file with the largest lmax, now z0 = 1.8, and overwrites it. The evaluation job of
+`prodw` held only `lam0ft_s0` and `lam3ft_s0`, hence the run list given to `make_prod_plot.py`.
 
-    ssh -O check nersc-ctrl                       # if it is gone, the user runs: ssh -fN nersc-ctrl
-    ssh nersc 'squeue --me; sacct -j 62284674,62287912,62287913 -X -o jobid,jobname,state,start,elapsed'
-    while true; do out=$(ssh nersc 'sacct -j 62284674,62287912,62287913 -X -n -o jobid,state,elapsed' 2>/dev/null); \
-      n=$(echo "$out" | grep -c "PENDING\|RUNNING\|COMPLETING\|REQUEUED"); \
-      if [ -n "$out" ] && [ "$n" = 0 ]; then echo "$out"; break; fi; \
-      if echo "$out" | grep -q "62284674.*\(FAILED\|TIMEOUT\|CANCELLED\|NODE_FAIL\|OUT_OF_ME\)"; then echo "$out"; break; fi; \
-      sleep 300; done
+To copy further runs of `prodw` to project storage (`--no-links` leaves out the links into `prod`):
 
-**2. When the three jobs are done** (agreed with the user; none of this uses the test area):
+    cd $PSCRATCH/spherex_ls/nn/prodw && rsync -a --no-links --prune-empty-dirs --include="*/" --include=model.pt \
+      --include=best_params.npy --include=config.json --include=final.json --include=history.json \
+      --include="bandeval_*.json" --include="xkernel_fit_*.npz" --exclude="*" runs $PROJ_DIR/SphereXPump_data/nn_prodw/
 
-    # training: all twelve runs finished, validation scores
-    ssh nersc 'bash -lc "cd \$PROJ_DIR/SphereXPump && tail -30 logs/spx_nnp-62284674.out | cut -c1-220; grep -L wrote logs/spx_nnxk-62287913_z*.out"'
-    # small result files; the files of prodw go to their own directory, the fifteen of prod stay as the record
-    mkdir -p reports/nn_prod/data/bandeval_w
-    scp 'nersc:/pscratch/sd/a/anze/spherex_ls/nn/prodw/runs/bandeval_z*_prod.json' reports/nn_prod/data/bandeval_w/
-    scp 'nersc:/pscratch/sd/a/anze/spherex_ls/nn/prodw/runs/xkern/xkernel_fit_z1[2468]00.npz' reports/nn_prod/data/xkern/
-    python scripts/make_prod_plot.py reports/nn_prod/data/bandeval_w <figure directory>     # scores and leak, 14 windows
-    python scripts/make_xkernel_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures  # see the header for the arguments
-    python -m spherexpump.nn.response reports/nn_prod/data/xkern --splits train,val         # alpha and corrected response
-    python scripts/make_response_plot.py reports/nn_prod/data/xkern reports/nn_prod/figures
-
-`make_prod_plot.py` writes `prod_01_scores.png` and `prod_02_leak.png`: give it a directory or rename the output so
-that the figures of the fifteen narrow windows in `reports/nn_prod/figures/` are not overwritten. The response and
-kernel scripts read every `xkernel_fit_z*.npz` of the directory, so they redo the ten narrow windows together with the
-four wide ones; check that alpha does not move (-1.61 +- 0.14 training area, anchor = penalised narrow maps of
-z0 <= 0.9, which the new files do not change). Then: section for the wide windows in `reports/nn_prod/report.md`,
-`NN_TODO.md` and this file brought up to date, memory file updated, and the new runs copied to project storage (as
-for `prod`: per run `config.json`, `final.json`, `history.json`, `model.pt`, `best_params.npy`, and the set files, to
-`$PROJ_DIR/SphereXPump_data/nn_prodw/`; rsync line in section 3).
-
-**3. Not to be started without the user:** the smooth model of the response and the sigma_8 fit (plan only);
+**Not to be started without the user:** the smooth model of the response and the sigma_8 fit (plan only);
 whole-sky maps (`sky.py apply`), which wait for the user's choice of the map per window; anything on the test area.
 
-**Questions open for the user** (`docs/SIGMA8_PLAN.md`, section 7): far tail of the response free or zero beyond
-z0 + 1; prior on the scale of the LRG and BGS points; which map per window, with or without the penalty.
+**Questions open for the user.** From `docs/SIGMA8_PLAN.md`, section 7: far tail of the response free or zero beyond
+z0 + 1; prior on the scale of the LRG and BGS points; which map per window, with or without the penalty. New with the
+wide windows: their response has a tail to high redshift (z0 = 1.2: 0.28 of the peak at z = 2.0, target 0.06), and
+from z = 2.4 up that tail exists only through the magnification correction; the maps of z0 = 1.6 and 1.8 differ by
+0.07 in the mean redshift of the response; the quasar grid of the response ends at z = 2.9.
 
-**Code on NERSC:** the checkout `$PROJ_DIR/SphereXPump` is at c959e77 (the queued jobs run from it); the bare
-repository has the later commits, which change only `scripts/make_prod_plot.py` and documentation. Pull the checkout
-when no job is running from it.
+**Code on NERSC:** the checkout `$PROJ_DIR/SphereXPump` was pulled to the head of `main` on 2026-12-01 (the jobs of
+the wide windows ran from c959e77). Pull it after every push when no job is running from it.
 
 **2026-11-26: the SPHEREx cubes are now read from `/global/cfs/cdirs/cosmo/staging/spherex/dr1/hips5_cube/hips_20261026/Norder5`**
 (`config.SPHEREX_ROOT`); the copy on the other user's scratch is gone. The new files reproduce the cached spectra of the
@@ -187,7 +172,12 @@ See the end of `NN_TODO.md` ("In flight"), which is updated whenever something i
 or collected. `squeue --me` and `sacct -u $USER -S <date> -X` on NERSC show the truth.
 
 Queue notes (seen on 2026-11-24): the GPU partition was full, a 1-node debug job waited about
-two hours and 8-node regular jobs longer. Slurm shows a maintenance reservation over all nodes
+two hours and 8-node regular jobs longer. Seen on 2026-11-30 and 12-01: a 32-node job of 2 h 20 min in `gpu_regular`
+waited 24 h 47 min. The priority is the base of the queue plus one point per minute of waiting (fair-share has no
+weight); the base of `gpu_debug` is 1440 above `gpu_regular`, so every new debug job is ahead of a regular job
+younger than 24 h. Jobs of 8 to 16 nodes and at most 2 h were backfilled within 20 to 60 minutes on the evening of
+2026-11-30, the 32-node job never: for work of this size, one job of 8 nodes per window is likely to start sooner.
+`gpu_premium` has a base 5761 higher (charge not checked). Slurm shows a maintenance reservation over all nodes
 from 2026-12-16 06:00 to 2026-12-23 06:00 (Pacific time): nothing runs then, and scratch files
 keep ageing towards the purge.
 
