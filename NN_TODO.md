@@ -137,6 +137,15 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
   - Choices of mine to be confirmed by the user: N kept between zero and the high-l plateau; f = 0.85 (0.7 to 1.0);
     both tail variants shown (I would use the cut: same assumption as the anchor of alpha, half the response error).
   - Not done: whole-sky maps (most of ACT is outside the DESI area), covariance between windows, the wide windows.
+  - Later the same day: shared shot noise in the map x DESI cross-spectra measured band by band (`xkernel.py --bands`,
+    `scripts/selfterm_table.py`): 10 to 20% of the cross-spectrum on LRG windows at k < 0.15 h/Mpc, 3 to 17% on quasar
+    windows (user: SPHEREx sees quasars too); it explains most of the LRG / quasar difference that f stood for. The
+    amplitude of the maps from the auto-spectrum is then 10 to 25% above the one from the cross-spectra with DESI.
+  - **Decision of the user (2026-12-01): sigma_8 from the lensing cross-spectrum and the auto-spectrum of the map is
+    the one to trust; push forward and deal with the normalisation against DESI later.** Reasons given: shot noise of
+    unresolved objects and instrument noise are tangled in the maps, so no split of the data separates them; DESI x
+    lensing would be the clean check but is known to be biased, because the DESI systematics weights correlate with
+    kappa (they have pulled real signal from somewhere). The test area (20%) is meant for the final measurement.
 - **Convergence of the runs at 300 steps (user's question).** The learning rate follows a cosine from 2e-3 to 1e-4 over
   the 300 steps, so the curve flattens by construction: the validation score gains 0.0003 to 0.0027 over the last 50
   steps. The 120 further steps at 1e-3 (`lam0ft`) then add 0.013 at z0 = 0.1, 0.002 to 0.007 at 0.2 to 0.9, nothing
