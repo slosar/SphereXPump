@@ -124,10 +124,13 @@ def run(a):
     tb = dict(nhits=baux[:, 2], rms=np.load(os.path.join(root, "rms.npy")), valid=baux[:, 1], outlier=baux[:, 3], stars=baux[:, 0],
               ebv=sfd_ebv(ra, dec), zodi=1.0 / np.maximum(np.abs(np.sin(np.radians(elat))), 0.05))
     tnames = [t for t in TEMPLATES if t not in a.skip.split(",")]
-    T = {t: G(tb[t]) for t in tnames}
-    for t in tnames:
+    for t in list(tnames):
         v = tb[t][ok]
-        say(f"template {t}: percentiles 1/50/99 on the blocks {np.percentile(v, [1, 50, 99]).round(4).tolist()}")
+        say(f"template {t}: percentiles 1/50/99 on the blocks {np.percentile(v, [1, 50, 99]).round(4).tolist()}, rms {v.std():.3g}")
+        if not v.std() > 0:                                                  # e.g. `outlier` in a set cached without the pipeline flags
+            say(f"template {t} is constant on this set: left out")
+            tnames.remove(t)
+    T = {t: G(tb[t]) for t in tnames}
     gb = hp.Rotator(coord=["C", "G"])(ra[ok][::997], dec[ok][::997], lonlat=True)[1]
     say(f"check of the dust map: correlation of E(B-V) with 1 / sin|b| {np.corrcoef(tb['ebv'][ok][::997], 1 / np.abs(np.sin(np.radians(gb))))[0, 1]:.3f}")
 
