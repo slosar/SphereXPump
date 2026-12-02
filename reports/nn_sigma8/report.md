@@ -43,7 +43,7 @@ within 0.01):
 | sky outside the DESI footprint (independent) | 1.04 ± 0.04 | 0.96 ± 0.03 |
 | whole sky (contains the training area) | 1.03 ± 0.04 | 0.97 ± 0.03 |
 
-![areas](figures/s8_10_areas.png)
+![areas](figures_sky_nocut/s8_10_areas.png)
 
 - **Auto-spectra agree** between the three independent areas within 1 to 4% (at most 1.4σ).
 - **Map × κ agrees between the training area and the sky outside DESI** (+4 ± 4%). On the held-out area it is
@@ -102,7 +102,43 @@ the table of the first version further down: simple weights, then least squares 
 All spectra with their fits for the whole sky: `figures_sky/` (same file names as in `figures/`, e.g.
 `figures_sky/s8_02_auto_lam3ft_s0.png`, `s8_03_lensing_...`, `s8_04_cross_...`, `s8_05_sigma8.png`).
 
-![sigma8 sky](figures_sky/s8_05_sigma8.png)
+![sigma8 sky](figures_sky_nocut/s8_05_sigma8.png)
+
+**With the deep fields cut out** (decision of the user, 2026-12-02: they stay in the training, not in the spectra
+for σ_8; from here on the standard, `spectra.py --nhits-max 18`). The cut: blocks with a mean of 18 or more SPHEREx
+exposures. It was chosen from the mean of every map against the number of exposures (pixels of NSIDE 256, in
+units of the pixel rms of the bulk of the sky):
+
+| exposures | largest shift of the mean over the ten windows | sky in the bin |
+|---|---|---|
+| below 16 | 0.10 | 24,672 deg² |
+| 16 to 18 | 0.13 | 422 deg² |
+| 18 to 20 | 0.26 (z0 = 1.0) | 214 deg² |
+| 20 to 25 | 0.6 | 191 deg² |
+| 25 and more | 1.75 (z0 = 1.0); 0.3 to 0.7 for z0 = 0.6 to 0.9 | 138 deg² |
+
+Below 18 the dependence is small and smooth, which the linear deprojection of the exposure map takes out; above
+it rises steeply. 18 is the 98.5th percentile of the training set. Removed: 554 deg² of the whole sky (2.2%), 126
+deg² of the DESI footprint (1.1%). Below 9 exposures the maps are noisier (rms up by 3 to 25%) but not shifted;
+left in. The response is still measured with these blocks.
+
+| mean over z0 = 0.3 to 1.0, with the cut | no penalty, simple weights | no penalty, least squares | penalty, simple weights | penalty, least squares |
+|---|---|---|---|---|
+| DESI footprint, all three areas (11,146 deg²) | 0.740 ± 0.029 | 0.721 ± 0.026 (0.019, 0.018); 10.9 | 0.746 ± 0.036 | 0.721 ± 0.033 (0.021, 0.026); 10.7 |
+| the same, response zero beyond z0 + 1 | 0.752 ± 0.025 | 0.741 ± 0.023 (0.019, 0.013); 19.1 | 0.748 ± 0.030 | 0.729 ± 0.028 (0.020, 0.018); 15.4 |
+| whole sky (25,085 deg²) | 0.772 ± 0.024 | 0.748 ± 0.021 (0.014, 0.018); 9.8 | 0.775 ± 0.032 | 0.739 ± 0.029 (0.017, 0.025); 14.9 |
+| the same, response zero beyond z0 + 1 | 0.786 ± 0.019 | 0.775 ± 0.018 (0.014, 0.013); 11.4 | 0.781 ± 0.024 | 0.761 ± 0.023 (0.016, 0.017); 14.0 |
+| sky outside the DESI footprint (14,013 deg²) | 0.788 ± 0.028 | 0.763 ± 0.025 (0.017, 0.019); 10.3 | 0.791 ± 0.035 | 0.759 ± 0.033 (0.022, 0.026); 14.6 |
+
+- **The cut changes almost nothing.** The means move by at most 0.004 (simple weights), single windows by at most
+  0.015 (z0 = 0.3) and +0.007 to +0.011 at z0 = 1.0, where the signal of the auto-spectrum falls by 1.3%. The
+  comparison of the areas is unchanged (map × κ: held-out 0.89 ± 0.07, sky outside DESI 1.03 ± 0.04; auto-spectrum
+  0.99 ± 0.04 and 0.96 ± 0.03, in units of the training area).
+- **The poor fits on the whole sky at z0 = 0.8 to 1.0 are not from the deep fields**: χ² stays at 63, 64 and 59 for
+  36 to 39 data.
+- The tables and figures above this paragraph are from before the cut; they are kept in `data/nocut/` and
+  `figures_sky_nocut/`. `data/sigma8_<area>.json`, `figures/s8_10_areas.png` and `figures_sky/s8_*.png` are with the
+  cut.
 
 **Pictures of the maps** (`scripts/sky_lowres.py` on NERSC, `scripts/make_sky_maps.py` locally): every window smoothed
 to 1.5° FWHM in `figures_sky/sky_01_maps_lam0ft_s0.png` and `..._lam3ft_s0.png`; areas, exposures, stars and dust in
@@ -115,9 +151,8 @@ to 1.5° FWHM in `figures_sky/sky_01_maps_lam0ft_s0.png` and `..._lam3ft_s0.png`
 - **The SPHEREx deep fields at the two ecliptic poles show as rings in the maps**, strongest at z0 = 0.7 to 1.0
   (the north pole at RA 270°, Dec +66° lies inside the DESI footprint). There the mean number of exposures is far
   above the rest of the sky (median 10.5, 99th percentile 21; 138 deg² of the used sky are above 25, 69 deg² of
-  them inside the DESI footprint). These pixels are in all spectra above: the number of exposures is only
-  projected out linearly. They should be masked (number of exposures above the range of the bulk of the training
-  set) before the numbers are final.
+  them inside the DESI footprint). These pixels were in all spectra of the first pass, where the number of
+  exposures is only projected out linearly; they are cut now (paragraph above).
 - The maps of z0 = 0.1 and 0.2 show structure on scales of tens of degrees; whether it is nearby large-scale
   structure or a systematic is not established.
 

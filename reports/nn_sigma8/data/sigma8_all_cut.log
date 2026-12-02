@@ -1,0 +1,43 @@
+fiducial sigma_8 0.8138; 20 maps; alpha -1.52 +- 0.12; kmax 0.15 h/Mpc; response zero beyond about z0 + 1; N between 0 and the auto-spectrum at l > 900
+joint covariance of the spectra of all windows: smallest / largest eigenvalue of the correlation matrix lam0ft_s0 act 6.2e-04, lam0ft_s0 planck 7.7e-04, lam0ft_s0 act+planck_noact 5.9e-04, lam3ft_s0 act 1.3e-03, lam3ft_s0 planck 1.6e-03, lam3ft_s0 act+planck_noact 1.2e-03
+
+lam0ft_s0: sigma_8 per window, data set act+planck_noact (fit error, response error, total) | act | planck | bias | chi2 / data | bands to l | C^km S/N | n_eff(b=1) per deg2 | response: centre, width, mean z, chi2 / (data - parameters) | second route: sigma_8 from C^km and the DESI normalisation of the response | signal of the auto-spectrum / DESI normalisation
+  0.1   0.339 ± 0.377 ± 0.038 = 0.379 |  0.184 ± 0.626 |  0.469 ± 0.393 |   0.0166 |   0.1 /  3 |    45 |   0.9 |      823 | 0.117 0.061 0.085  16.5 / 24 |  0.479 ± 0.534 ± 0.079 |  1.99
+  0.2   0.878 ± 0.133 ± 0.045 = 0.140 |  0.884 ± 0.215 |  0.934 ± 0.153 |   0.0387 |   4.9 /  9 |    77 |   6.5 |      627 | 0.199 0.072 0.192  21.1 / 24 |  1.127 ± 0.173 ± 0.133 |  1.59
+  0.3   0.743 ± 0.078 ± 0.027 = 0.083 |  0.780 ± 0.127 |  0.758 ± 0.090 |   0.0588 |  16.9 / 15 |   109 |   9.5 | 2.02e+03 | 0.301 0.083 0.311  29.2 / 24 |  0.896 ± 0.094 ± 0.096 |  1.36
+  0.4   0.638 ± 0.051 ± 0.025 = 0.057 |  0.638 ± 0.081 |  0.655 ± 0.063 |   0.0872 |  23.0 / 21 |   159 |  12.1 | 1.42e+03 | 0.398 0.090 0.392  33.6 / 24 |  0.711 ± 0.059 ± 0.062 |  1.26
+  0.5   0.640 ± 0.043 ± 0.020 = 0.047 |  0.576 ± 0.068 |  0.641 ± 0.052 |   0.0893 |  25.6 / 24 |   184 |  14.7 | 2.66e+03 | 0.499 0.103 0.460  21.5 / 24 |  0.765 ± 0.052 ± 0.070 |  1.42
+  0.6   0.721 ± 0.039 ± 0.028 = 0.049 |  0.662 ± 0.065 |  0.727 ± 0.052 |   0.0881 |  27.8 / 27 |   209 |  18.1 | 1.72e+03 | 0.597 0.107 0.518  20.2 / 23 |  0.857 ± 0.047 ± 0.097 |  1.41
+  0.7   0.803 ± 0.034 ± 0.027 = 0.043 |  0.824 ± 0.058 |  0.802 ± 0.046 |   0.0683 |  41.2 / 33 |   259 |  23.4 | 1.41e+03 | 0.690 0.116 0.613  46.2 / 23 |  0.958 ± 0.041 ± 0.107 |  1.42
+  0.8   0.774 ± 0.028 ± 0.022 = 0.036 |  0.834 ± 0.049 |  0.773 ± 0.039 |   0.0435 |  40.6 / 36 |   284 |  26.8 | 2.57e+03 | 0.791 0.130 0.790  27.8 / 23 |  0.928 ± 0.035 ± 0.080 |  1.43
+  0.9   0.778 ± 0.024 ± 0.018 = 0.030 |  0.825 ± 0.042 |  0.795 ± 0.033 |   0.0716 |  31.7 / 39 |   309 |  31.3 | 4.47e+03 | 0.886 0.138 0.957  32.2 / 23 |  0.930 ± 0.030 ± 0.057 |  1.42
+  1.0   0.771 ± 0.022 ± 0.015 = 0.027 |  0.808 ± 0.037 |  0.787 ± 0.030 |   0.0434 |  31.5 / 39 |   309 |  33.8 | 5.55e+03 | 0.991 0.157 1.158  50.2 / 23 |  0.902 ± 0.027 ± 0.040 |  1.36
+
+lam3ft_s0: sigma_8 per window, data set act+planck_noact (fit error, response error, total) | act | planck | bias | chi2 / data | bands to l | C^km S/N | n_eff(b=1) per deg2 | response: centre, width, mean z, chi2 / (data - parameters) | second route: sigma_8 from C^km and the DESI normalisation of the response | signal of the auto-spectrum / DESI normalisation
+  0.1   0.371 ± 0.354 ± 0.046 = 0.357 |  0.212 ± 0.587 |  0.483 ± 0.370 |    0.017 |   0.1 /  3 |    45 |   1.0 |      870 | 0.118 0.051 0.167  16.0 / 24 |  0.542 ± 0.520 ± 0.085 |  2.14
+  0.2   0.877 ± 0.132 ± 0.045 = 0.139 |  0.885 ± 0.214 |  0.932 ± 0.152 |   0.0373 |   4.9 /  9 |    77 |   6.5 |      634 | 0.198 0.071 0.202  20.3 / 24 |  1.127 ± 0.172 ± 0.132 |  1.60
+  0.3   0.740 ± 0.079 ± 0.027 = 0.083 |  0.779 ± 0.128 |  0.755 ± 0.090 |   0.0682 |  17.1 / 15 |   109 |   9.4 | 1.94e+03 | 0.301 0.082 0.311  28.9 / 24 |  0.891 ± 0.095 ± 0.096 |  1.36
+  0.4   0.612 ± 0.055 ± 0.025 = 0.061 |  0.605 ± 0.087 |  0.633 ± 0.067 |   0.0792 |  22.6 / 21 |   159 |  10.7 | 1.19e+03 | 0.399 0.086 0.361  30.5 / 24 |  0.682 ± 0.063 ± 0.062 |  1.27
+  0.5   0.624 ± 0.049 ± 0.023 = 0.054 |  0.545 ± 0.077 |  0.624 ± 0.059 |   0.0809 |  26.6 / 24 |   184 |  12.6 | 1.76e+03 | 0.496 0.096 0.377  18.4 / 24 |  0.751 ± 0.060 ± 0.074 |  1.45
+  0.6   0.724 ± 0.046 ± 0.037 = 0.059 |  0.648 ± 0.077 |  0.732 ± 0.063 |    0.112 |  29.1 / 27 |   209 |  15.7 | 1.08e+03 | 0.594 0.098 0.408  17.4 / 23 |  0.867 ± 0.055 ± 0.111 |  1.43
+  0.7   0.820 ± 0.041 ± 0.039 = 0.057 |  0.839 ± 0.074 |  0.814 ± 0.060 |   0.0764 |  40.4 / 33 |   259 |  19.8 |      721 | 0.687 0.103 0.498  36.3 / 23 |  0.980 ± 0.050 ± 0.127 |  1.43
+  0.8   0.782 ± 0.034 ± 0.027 = 0.044 |  0.856 ± 0.059 |  0.779 ± 0.047 |   0.0339 |  39.8 / 36 |   284 |  22.4 | 1.25e+03 | 0.796 0.113 0.693  29.7 / 23 |  0.938 ± 0.042 ± 0.094 |  1.44
+  0.9   0.799 ± 0.031 ± 0.026 = 0.040 |  0.865 ± 0.055 |  0.825 ± 0.044 |   0.0483 |  29.8 / 39 |   309 |  25.4 | 1.81e+03 | 0.903 0.115 0.868  44.3 / 23 |  0.948 ± 0.037 ± 0.064 |  1.39
+  1.0   0.776 ± 0.030 ± 0.027 = 0.040 |  0.807 ± 0.053 |  0.794 ± 0.043 |   0.0311 |  30.1 / 39 |   309 |  25.7 | 1.86e+03 | 1.021 0.128 1.095  54.7 / 23 |  0.944 ± 0.037 ± 0.048 |  1.47
+
+weighted mean over the windows from z0 = 0.3 (fit errors taken as independent between windows; response error from the joint realisations):
+  lam0ft_s0 act                  0.776 ± 0.017 (fit) ± 0.014 (response); chi2 of one value 18.9 for 8 windows
+  lam0ft_s0 planck               0.762 ± 0.013 (fit) ± 0.014 (response); chi2 of one value 11.3 for 8 windows
+  lam0ft_s0 act+planck_noact     0.752 ± 0.012 (fit) ± 0.014 (response); chi2 of one value 13.0 for 8 windows
+  lam3ft_s0 act                  0.771 ± 0.021 (fit) ± 0.019 (response); chi2 of one value 21.2 for 8 windows
+  lam3ft_s0 planck               0.760 ± 0.016 (fit) ± 0.018 (response); chi2 of one value 12.8 for 8 windows
+  lam3ft_s0 act+planck_noact     0.748 ± 0.014 (fit) ± 0.018 (response); chi2 of one value 14.7 for 8 windows
+
+with the covariance between windows (spectra of all windows and responses of all maps drawn together):
+  lam0ft_s0 act                  0.767 ± 0.033 (data 0.030, response 0.014); chi2 16.1 for 8 windows; correlation of neighbouring windows 0.52 to 0.83 (data alone 0.45 to 0.86); error of the mean with independent-window weights 0.035
+  lam0ft_s0 planck               0.755 ± 0.025 (data 0.020, response 0.013); chi2 22.1 for 8 windows; correlation of neighbouring windows 0.55 to 0.80 (data alone 0.59 to 0.86); error of the mean with independent-window weights 0.027
+  lam0ft_s0 act+planck_noact     0.741 ± 0.023 (data 0.019, response 0.013); chi2 19.1 for 8 windows; correlation of neighbouring windows 0.56 to 0.83 (data alone 0.42 to 0.84); error of the mean with independent-window weights 0.025
+  lam3ft_s0 act                  0.752 ± 0.040 (data 0.036, response 0.019); chi2 16.6 for 8 windows; correlation of neighbouring windows 0.49 to 0.74 (data alone 0.53 to 0.75); error of the mean with independent-window weights 0.042
+  lam3ft_s0 planck               0.736 ± 0.030 (data 0.024, response 0.017); chi2 16.1 for 8 windows; correlation of neighbouring windows 0.52 to 0.74 (data alone 0.56 to 0.78); error of the mean with independent-window weights 0.031
+  lam3ft_s0 act+planck_noact     0.729 ± 0.028 (data 0.020, response 0.018); chi2 15.4 for 8 windows; correlation of neighbouring windows 0.59 to 0.75 (data alone 0.52 to 0.73); error of the mean with independent-window weights 0.030
+wrote reports/nn_sigma8/data/sigma8_all_cut.json
