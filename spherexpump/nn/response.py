@@ -88,7 +88,7 @@ def mag_matrix(F, zg, th):
     matrix A[j, k] = I_j int phi_k p_j Wb_j / int p_j^2 Wb_j, whose rows should sum to about 1 (a check)."""
     tr = [str(x) for x in F["tracers"]]
     q = tr.index("QSO")
-    sl = np.flatnonzero(F["sl_tr"] == q)
+    sl = np.flatnonzero((F["sl_tr"] == q) & F["ok"])                    # as in data(): windows that were fitted
     zq, sigw, edges, lin = F["sl_z"][sl], float(F["sigw"]), F["edges"], F["lin"]
     bq = XK.bias_at(tr, F["sl_tr"][sl], zq)
     n = np.zeros(len(th.z))

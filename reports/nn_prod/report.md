@@ -20,6 +20,11 @@ Every run has one seed.
   1.8). They score 0.57 to 0.35, the penalty costs 1 to 5%, and their response to matter follows the target in
   the core but has a tail to higher redshift; the maps of z0 = 1.6 and 1.8 differ less than their targets
   (section "Wide windows above z = 1").
+- Third round (2026-12-02): three windows of σ_z = 0.375 at z0 = 1.5, 2.0, 2.5 replace the four wide ones. They
+  score 0.45, 0.28, 0.16; training has converged (600 steps) and is limited by overfitting at 2.0 and 2.5. The
+  response of the penalised maps has mean redshift 1.66, 1.93, 2.45. At z0 = 2.5 (and at 2.0 on the held-out area)
+  the response on sky outside the training area is a quarter smaller and 0.13 lower in redshift, so it has to be
+  measured there (section "Three windows above z = 1").
 - A penalised run from a random start does not converge in 300 steps at high redshift. The penalised maps are
   therefore continued from the unpenalised network. The unpenalised reference is continued in the same way.
 
@@ -371,6 +376,113 @@ is kept from the z0 = 1.0 file (ℓ ≤ 918). `make_xkernel_plot.py` takes it fr
 which is now z0 = 1.8 (ℓ ≤ 1353): the columns for k < 0.15 h/Mpc are identical, the all-band ELG / LRG ratio
 drops from 0.32 and 0.37 to 0.26 and 0.32.
 
+## Three windows above z = 1: z0 = 1.5, 2.0, 2.5 (2026-12-02)
+
+Decision of the user (2026-12-01): everything past z = 1 is heavily correlated. The narrow window at z0 = 1.0 is
+kept, and beyond it three windows of the same width, σ_z = 0.375, at z0 = 1.5, 2.0 and 2.5, to mop up the response
+past z = 2. Longer training, since the wide windows had not converged in 300 steps. The four windows of `prodw`
+(section above) stay as a record.
+
+**What was made.** Set `prodh`: blocks, cells, split and spectra cache of `prod`, the ten narrow targets 0.1 to 1.0
+with their final runs (links), three new targets (`target_multi.py --sigma-abs 0.375`, quasars to z = 3.6; ℓmax
+1211, 1436, 1614). First stage 600 steps, then 200 steps without and with the penalty (λ = 3; in the penalty: the
+windows at least 0.75 away, so 0.1 to 0.7 and 2.5 for z0 = 1.5, 0.1 to 1.0 for 2.0, 0.1 to 1.5 for 2.5). Jobs
+62363740, 62363742, 62363744 (first stages), 62405273, 62363745 (second stages), 62417197 (evaluation of the
+thirteen windows against each other), 62417199 (response, quasar windows now to z = 3.3, on training, validation
+and held-out area).
+
+![scores](figures/prod_09_scores_high.png)
+
+Validation area (training area in brackets). "Far": at least 0.7 away, as in the table of the wide windows. All
+thirteen rows: `data/bandeval_h/summary.md`.
+
+| z0 | ℓmax | score, no penalty | score, penalty λ = 3 | change, % | rms leak into the far windows, no penalty → penalty | largest |
+|---|---|---|---|---|---|---|
+| 1.5 | 1211 | 0.4509 (0.4590) | 0.4508 (0.4557) | 0.0 | 0.023 → 0.019 | 0.047 → 0.040 |
+| 2.0 | 1436 | 0.2825 (0.3175) | 0.2782 (0.3141) | −1.5 | 0.034 → 0.019 | 0.060 → 0.035 |
+| 2.5 | 1614 | 0.1638 (0.2182) | 0.1496 (0.2088) | −8.6 | 0.058 → 0.015 | 0.109 → 0.042 |
+
+- **Scores.** 0.45, 0.28, 0.16: the score keeps falling with redshift, and z0 = 1.5 sits between the wide windows
+  1.4 (0.480) and 1.6 (0.411) of the same width.
+- **Training has converged; the limit is now overfitting.** In the first stage the best validation step was 386,
+  266 and 484 of 600; after it the validation score is flat or falls while the training score keeps rising (z0 =
+  2.0: validation 0.281 at step 300, 0.267 at 600; training 0.32 and 0.36). The 200 further steps add 0.000 to
+  0.003. The training score is above the validation score by 0.008, 0.035 and 0.054 (no penalty); for the windows
+  below z = 1 this difference is at most 0.02.
+- **Cost of the penalty**: nothing at 1.5, 1.5% at 2.0, 8.6% at 2.5.
+
+![leak](figures/prod_10_leak_high.png)
+
+- **Leak** (validation, no penalty → penalty). z0 = 1.5: 0.10 and 0.12 with the windows 0.9 and 1.0 (not in the
+  penalty, unchanged by it), −0.04 with 2.0. z0 = 2.0: 0.19 → 0.17 with 1.5, −0.06 with 2.5, 0.06 → 0.04 with 1.0,
+  and −0.04 to −0.06 with the windows 0.6 to 0.8 (→ −0.01 to −0.03). z0 = 2.5: 0.11 → 0.04 with 1.5, 0.12 → 0.07
+  with 2.0, and −0.05 to −0.07 with the windows 0.4 to 0.9 (→ within 0.013 of zero).
+
+**Redshift response** (k < 0.15 h/Mpc, magnification taken out with α = −1.52 ± 0.12, the value of all three
+areas; grid of quasar windows to z = 3.3, the window at 3.4 has too few quasars). All three areas together:
+
+![response](figures/prod_11_response_high_all.png)
+
+In units of the fitted height, without → with penalty; target in brackets. The mean redshift is over the grid,
+which cuts the target of z0 = 2.5 on the high side (2.488 instead of 2.5).
+
+| z0 | sum inside 2σ (target 9.04) | sum outside, up to 4σ away (target) | mean z of the response (target) |
+|---|---|---|---|
+| 1.5 | 9.35 → 9.44 ± 0.17 | 1.61 → 1.64 ± 0.13 (0.44) | 1.658 → 1.656 ± 0.012 (1.500) |
+| 2.0 | 10.03 → 9.59 ± 0.35 | 1.69 → 1.59 ± 0.18 (0.44) | 1.922 → 1.929 ± 0.014 (2.000) |
+| 2.5 | 9.04 → 8.25 ± 0.24 | 2.00 → 0.57 ± 0.11 (0.33) | 2.279 → 2.445 ± 0.017 (2.488) |
+
+- **z0 = 1.5: the core follows the target, with a tail to high redshift.** Rising side and peak as the target (0.46
+  at z = 1.0 against 0.42; 0.94 at 1.5). Above the window: 0.32 at z = 2.2 (target 0.18), 0.26 at 2.5 (0.03), 0.13
+  at 2.8 and 3.0, 0.07 ± 0.04 at 3.3 (target zero). Before the magnification correction the same points are 0.25,
+  0.18, 0.04, 0.03, −0.03: up to z = 2.5 most of the tail is measured directly, beyond it the tail exists only
+  through the correction. The two maps are the same within 0.02 everywhere.
+- **z0 = 2.0: shifted to low redshift.** 0.55 → 0.44 at z = 1.2 (target 0.11), 0.81 → 0.75 at 1.5 (0.42), peak
+  0.97 at 1.8 to 1.9, then below the target: 0.59 at 2.2 (0.87), 0.38 at 2.5 (0.42). The map without penalty is
+  negative at z = 0.5 to 0.8 (−0.06 to −0.10 ± 0.015); with penalty −0.01 to −0.06.
+- **z0 = 2.5: the penalty is needed here.** Without it the map has a negative response of −0.14 to −0.17 ± 0.01 at
+  z = 0.5 to 0.8 and a shoulder of 0.19 to 0.39 at z = 1.2 to 1.8 (target 0.00 to 0.18). With it both are gone
+  (0.00 ± 0.01 at 0.5 to 0.8; 0.01 to 0.17 at 1.2 to 1.8) and the mean redshift moves from 2.28 to 2.45. On the
+  high side the response is below the target: 0.51 at z = 2.8 (0.73), 0.35 at 3.0 (0.42), 0.18 ± 0.06 at 3.3
+  (0.11).
+- **A single high point at z = 2.5 in the z0 = 2.5 maps**: 1.23 to 1.28 ± 0.08, between 0.81 to 0.84 at z = 2.4
+  and 0.89 at 2.6. It is in the data before the correction and on the held-out area (1.7 to 1.8 ± 0.3). The other
+  two maps do not show it. Not understood; the target window is smooth there.
+- **Is there response past z = 3?** At z = 3.0 to 3.3: 0.35 to 0.18 for z0 = 2.5 (the target has 0.42 to 0.11
+  there), 0.14 to 0.10 for 2.0 and 0.13 to 0.07 for 1.5 (each 2 to 3σ, and for 1.5 only through the correction).
+- **How different are the three maps?** Mean redshift of the response 1.66, 1.93, 2.45 (penalised) for targets at
+  1.5, 2.0, 2.5: steps of 0.27 and 0.52. The maps 1.5 and 2.0 are closer than their targets; 2.0 and 2.5 are
+  apart as designed. For comparison, the wide windows 1.4, 1.6, 1.8 moved by 0.13 and 0.07.
+
+**On sky the network has not seen, the two highest windows respond less and at lower redshift.** Response per
+area, relative to the training area (sum over the window and its surroundings; the maps are scaled by their rms
+on each area, so this is the response per unit of map rms):
+
+| z0 | validation / training | held-out / training | mean z: validation − training | held-out − training |
+|---|---|---|---|---|
+| 1.5 | 1.01 ± 0.07 | 0.99 to 1.02 ± 0.07 | −0.01 ± 0.04 | −0.03 ± 0.04 |
+| 2.0 | 0.93 to 0.94 ± 0.08 | 0.71 to 0.78 ± 0.13 | −0.01 ± 0.05 | −0.13 ± 0.04 |
+| 2.5 | 0.75 to 0.82 ± 0.09 | 0.74 to 0.77 ± 0.06 | −0.09 to −0.11 ± 0.07 | −0.13 to −0.15 ± 0.04 |
+
+For the ten windows up to z0 = 1.0 the same numbers scatter around 1 (0.77 to 1.22 with errors of 0.06 to 0.15,
+no common sign) and the mean redshift agrees within 0.03 from z0 = 0.3 up. So at z0 = 2.5, and on the held-out
+area at 2.0, a quarter of the response on the training area is fitted to the quasars of that area and is not
+there elsewhere, in line with the gap between training and validation scores. **For these two windows the
+response has to be taken from the validation and held-out areas only** (`data/xkern_h/response_val.json`,
+`response_test.json`; figure `figures/prod_11_response_high_test.png`); the figure and table above, which are
+dominated by the training area, show the shape but overstate the size and the mean redshift (held-out, penalised:
+1.63 ± 0.03, 1.82 ± 0.04, 2.35 ± 0.04).
+
+Files: `data/bandeval_h/` (scores and leak), `data/xkern_h/` (response; the `xkernel_fit_<ztag>.npz` files are
+not in git: the three new ones are in `$PROJ_DIR/SphereXPump_data/nn_prodh/runs/xkern35/`, the ten narrow ones in
+`.../nn_prod/xkern_all/`). Commands:
+
+    T=$(mktemp -d); python scripts/make_prod_plot.py reports/nn_prod/data/bandeval_h $T "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3"
+    cp $T/prod_01_scores.png reports/nn_prod/figures/prod_09_scores_high.png; cp $T/prod_02_leak.png reports/nn_prod/figures/prod_10_leak_high.png
+    python -m spherexpump.nn.response reports/nn_prod/data/xkern_h --splits train,val,test; python -m spherexpump.nn.response reports/nn_prod/data/xkern_h --splits all
+    for A in all train test; do python scripts/make_response_plot.py reports/nn_prod/data/xkern_h $T "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3" $A; \
+      cp $T/prod_06_response_corrected_$A.png reports/nn_prod/figures/prod_11_response_high_$A.png; done
+
 ## Checks
 
 **Penalised run from a random start.** First form of the production runs, windows 0.5, 1.1 and 1.5 (runs
@@ -411,4 +523,5 @@ difference between the two areas.
 | evaluation | `data/bandeval/bandeval_<ztag>_prod.json`, `summary.json`, `summary.md`; controls `data/bandeval_<ztag>_ctl.json` |
 | kernels | `$PSCRATCH/spherex_ls/nn/prod/runs/kern/kernel_<ztag>_<tracer>.npz`; `data/kern/kernel_fit_<ztag>.npz`, `kernel_summary_<split>.json` |
 | wide windows | `$PSCRATCH/spherex_ls/nn/prodw/` (narrow targets, cache and narrow runs are links into `prod`); copy of the twelve runs, the four targets and the small result files: `$PROJ_DIR/SphereXPump_data/nn_prodw/`; `data/bandeval_w/`, `data/xkern/xkernel_fit_z1[2468]00.npz` |
+| windows 1.5, 2.0, 2.5 | `$PSCRATCH/spherex_ls/nn/prodh/` (links into `prod` made by `scripts/nn_linkset.sh`); copy of the nine runs, the three targets, the `bandeval` files and `runs/xkern35/xkernel_fit_*.npz`: `$PROJ_DIR/SphereXPump_data/nn_prodh/`; `data/bandeval_h/`, `data/xkern_h/` |
 | scripts | `scripts/nn_targets.sh`, `nn_prep.sh`, `nn_prod.sh`, `nn_prod_eval.sh`, `nn_prod_kernel.sh`, `make_prod_plot.py`, `make_prod_kernel_plot.py` |

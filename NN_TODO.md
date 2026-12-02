@@ -95,11 +95,32 @@ Still open:
 - Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
   two new targets.
 
-## In flight (updated 2026-12-01)
+## In flight (updated 2026-12-02: nothing is running)
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
 **Third round, 2026-12-01 (user, after the report on the wide windows):**
+
+- **State 2026-12-02, 10:00 PST: all jobs of this round are done and reported; nothing is queued.**
+  - Deep-field cut (18 or more exposures): the sigma_8 means move by at most 0.004. With the cut, no penalty, z0 =
+    0.3 to 1.0, simple weights: DESI footprint 0.740 +- 0.029, whole sky 0.772 +- 0.024 (0.786 +- 0.019 with the
+    tail cut), sky outside DESI 0.788 +- 0.028. Poor chi2 at z0 = 0.8 to 1.0 on the whole sky is not from the deep
+    fields.
+  - Refined maps (`lam0ft2_s0`, `lam3ft2_s0`; whole-sky pass 62415801, response 62415802, spectra 62417291,
+    62417297, 62417962, 62417963, 62418571): alpha -1.44 +- 0.12; means +0.001 to +0.009 against the first maps
+    (whole sky 0.779 +- 0.025), no gain in signal to noise, area comparison unchanged. The first maps stay the
+    reference. `reports/nn_sigma8/report.md`, paragraph "Refined maps".
+  - New windows z0 = 1.5, 2.0, 2.5 (evaluation 62417197, response 62417199 with the quasar grid to z = 3.3):
+    validation scores 0.451 / 0.451, 0.283 / 0.278, 0.164 / 0.150 (no penalty / penalty); mean redshift of the
+    response 1.66, 1.93, 2.45 (penalised, all areas). At z0 = 2.5, and at 2.0 on the held-out area, the response
+    outside the training area is 0.71 to 0.82 of the one on it and 0.13 lower in redshift (overfitting; training
+    score above validation by 0.035 and 0.054): the response of these windows has to come from validation +
+    held-out. A single high point at z = 2.5 in the z0 = 2.5 maps is not understood. `reports/nn_prod/report.md`,
+    section "Three windows above z = 1".
+  - `response.py`: the magnification matrix now uses only the quasar windows that were fitted (the window at z =
+    3.4 of the extended grid has too few quasars and made the script stop).
+  - Open, not asked for yet: whole-sky maps and sigma_8 of the three new windows; chi2 at z0 = 0.8 to 1.0; patch
+    mask outside DESI; the user's verdict on the comparison of the areas.
 
 - Decisions of the user: everything is heavily correlated past z = 1. Keep the narrow window at z0 = 1.0 and use three
   windows beyond it, **z0 = 1.5, 2.0, 2.5 with sigma_z = 0.375** (the same width for all three), to mop up the response

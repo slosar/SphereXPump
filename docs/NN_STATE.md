@@ -1,91 +1,73 @@
 # State of the network work and how to recover
 
-Updated 2026-12-01. This file is the place to start after any interruption. Method:
+Updated 2026-12-02. This file is the place to start after any interruption. Method:
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-02, 04:30 PST)
+## 0. Start here (state on 2026-12-02, 10:00 PST)
 
-Everything is committed and pushed (`origin` and `nersc`). A restart of the local machine loses only the background
-watcher of the jobs and whatever local fit was running (both are restarted with the lines below). History with all
-numbers: "In flight" part of `NN_TODO.md` (third round). Decisions of the user are listed there too.
+**Nothing is running or queued on NERSC, and nothing local.** Everything is committed and pushed (`origin` and
+`nersc`), and the checkout on NERSC is at the head of `main`. History with all numbers and the decisions of the
+user: "In flight" part of `NN_TODO.md` (third round).
 
-**Training is done except one job** (state 2026-12-02 04:30 PST; scores in the "In flight" part): the refinement of
-the ten narrow maps (62405272: runs `lam0ft2_s0`, `lam3ft2_s0` in `prod`) and the new windows z0 = 1.5 and 2.0
-(`prodh`) are finished; 62363745 (`lam0ft` and `lam3ft` of z0 = 2.5, premium queue) is running.
+**Where the work stands:**
 
-**In flight for sigma_8:**
+- *sigma_8 from the ten narrow maps (z0 = 0.1 to 1.0)*: done on the training area, the held-out area (released by
+  the user on 2026-12-02), all three areas, the whole sky and the sky outside DESI, with the deep fields cut out of
+  the spectra (`spectra.py --nhits-max 18`, the default) and the response from all three areas (alpha = -1.52 +-
+  0.12). Report: first section of `reports/nn_sigma8/report.md`, with all commands. Headline (no penalty, z0 = 0.3
+  to 1.0, simple weights with the full covariance): DESI footprint 0.740 +- 0.029, whole sky 0.772 +- 0.024 (0.786
+  +- 0.019 with the response set to zero beyond z0 + 1), fiducial 0.814. **Waiting for the user's verdict on the
+  comparison of the areas** (map x kappa on the held-out area is 0.89 +- 0.07 of the training area; everything else
+  agrees).
+- *Refined maps* (`lam0ft2_s0`, `lam3ft2_s0`: 300 further steps, user's request of 2026-12-01): whole chain repeated.
+  The means move by under 0.01 and the signal to noise does not change (paragraph "Refined maps" of the same
+  report; `data/ft2/`, `figures_ft2/`). The first maps stay the reference.
+- *Three windows above z = 1* (set `prodh`, z0 = 1.5, 2.0, 2.5, sigma_z = 0.375): trained, evaluated, response
+  measured to z = 3.3. Section "Three windows above z = 1" of `reports/nn_prod/report.md`. Main caveat: at z0 = 2.5
+  (and at 2.0 on the held-out area) the response outside the training area is a quarter smaller and 0.13 lower in
+  redshift, so the response of these windows has to be taken from the validation and held-out areas.
 
-- Spectra with the deep fields cut out (user's decision; `--nhits-max 18` is the default of `spectra.py`): jobs
-  62415705 (all), 62415707 (sky), 62415708 (train), 62415710 (test), 62415711 (skyout), `NAME=prod AREA=<area>
-  TAG=_<area> NSIM=200`. When done: copy `prod/runs/spectra/spectra_prod_<area>.npz` to `reports/nn_sigma8/data/` and
-  rerun the commands of the first section of `reports/nn_sigma8/report.md` (fits per area, `compare_areas.py`,
-  figures). The results without the cut are kept in `reports/nn_sigma8/data/nocut/`.
-- The same chain for the refined maps: whole-sky pass 62415801 (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0
-  scripts/nn_sky.sh`), response on all areas 62415802 (`OUT=xkern_ft2`). Still to submit (the CPU debug queue takes
-  five jobs at a time): `for A in all train test sky skyout; do NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 AREA=$A
-  TAG=_${A}_ft2 NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh; done`, then the fits with
-  `--split all` on `prod/runs/xkern_ft2/xkernel_fit_*.npz`.
-- New windows, when 62363745 is done: evaluation and response (lines further down, "When (a) is done").
+**Not done, and not asked for yet** (candidates for the next step; ask the user):
 
-**Whole sky and held-out area (user, 2026-12-02): done**, first section of `reports/nn_sigma8/report.md`, which also
-lists the commands. The held-out area is in use since then. Whole-sky maps: `$PSCRATCH/spherex_ls/nn/prod/sky/`
-(`scripts/nn_sky_prep.sh`, then `scripts/nn_sky.sh`; 15 minutes in the debug queues). Response of all areas:
-`prodw/runs/xkern_all/`. Spectra per area: `prod/runs/spectra/spectra_prod_<area>.npz`. Copies of the spectra and of
-the `xkernel_fit` files of all areas: `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/`, `.../xkern_all/` (not in git;
-copy them to `reports/nn_sigma8/data/` and `reports/nn_sigma8/data/xkern_all/` to rerun the fits). Waiting for the
-user's verdict on the comparison of the areas. To repeat with the refined maps or the new windows: the same chain
-with `RUNS=lam0ft2_s0,lam3ft2_s0` (response, spectra, sky).
+- whole-sky maps and sigma_8 for the three new windows (the chain is the one of the narrow maps: `scripts/nn_sky.sh`
+  with `NAME=prodh Z0=1.5,2.0,2.5`, `scripts/nn_spectra.sh`, `sigma8.py`; `sky/` of `prod` would have to be linked
+  or prepared for `prodh`, and the response taken from validation + held-out);
+- the poor chi2 of the whole-sky fits at z0 = 0.8 to 1.0 (61 to 64 for 36 to 39 data; not from the deep fields);
+- a mask of anomalous patches outside the DESI footprint (the list exists only inside);
+- the high point at z = 2.5 in the response of the z0 = 2.5 maps;
+- the normalisation question (auto-spectrum signal 1.2 to 1.6 times the square of the response against DESI):
+  parked by the user on 2026-12-01.
 
-**Premium queue (user, 2026-12-02: go with all premium).** The four jobs are in `gpu_premium` since 02:04 PST (the
-user enabled premium for `anze` on m4895 in Iris; it reached Slurm about an hour later). To move a pending job the
-name is `premium`, not `gpu_premium` (the second is refused with "does not match any supported policy"):
+**Data that is not in git** (copy back to rerun the local fits): `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/`
+(`spectra_prod_<area>.npz` and `..._<area>_ft2.npz` -> `reports/nn_sigma8/data/`), `.../nn_prod/spectra_nocut/`,
+`.../nn_prod/xkern_all/` (-> `reports/nn_sigma8/data/xkern_all/`, and the ten narrow files also ->
+`reports/nn_prod/data/xkern_h/`), `.../nn_prod/xkern_ft2/` (-> `reports/nn_sigma8/data/xkern_ft2/`),
+`.../nn_prodh/runs/xkern35/` (-> `reports/nn_prod/data/xkern_h/`), `.../nn_prod/lowres_256.npz`. Runs and targets
+of all three sets: `.../nn_prod/`, `.../nn_prodw/`, `.../nn_prodh/`.
 
-    ssh nersc "scontrol update jobid=<id> qos=premium"          # new jobs: sbatch -q premium ...
+**Whole-sky maps:** `$PSCRATCH/spherex_ls/nn/prod/sky/` (`scripts/nn_sky_prep.sh`, then `scripts/nn_sky.sh`; 15
+minutes in the debug queues; `map_<ztag>_<run>.npy` for the four runs of every narrow window). Scratch is purged
+after some weeks without access: the maps can be remade from the runs on project storage.
 
-At most five submitted premium jobs per user. Cost: twice the regular rate (four times once the project has used 20%
-of its allocation on premium). The four jobs are about 180 node-hours at the regular rate; 724 of 2,000 GPU
-node-hours were left on 2026-12-02. The debug queues (`-q debug`, 30 minutes, GPU jobs of up to 8 nodes) started
-within minutes all night: use them for everything that fits.
+**Queues (lessons of 2026-12-02).** The debug queues (`-q debug`, 30 minutes, GPU jobs of up to 8 nodes, five
+submitted jobs per user, two CPU debug jobs run at a time) start within minutes: use them for everything that fits.
+In the regular queue only two pending jobs of a user gain age priority at a time, so submit few jobs, each as large
+as it has to be. Premium is enabled for `anze` on m4895 (`sbatch -q premium`, or `scontrol update jobid=<id>
+qos=premium` for a pending job; `gpu_premium` is refused): twice the regular rate, five submitted jobs. 724 of
+2,000 GPU node-hours were left on 2026-12-02 before the last training jobs (about 180 node-hours at the regular
+rate, charged double).
 
-**Why repackaged.** Only two pending jobs of a user gain age priority at a time, in the order of submission among the
-jobs that are eligible (seen on 2026-12-02: 12 of 14 pending jobs had no age after 10 to 18 hours). With one job per
-window the sixteen jobs would have been served two at a time, about 15 hours per pair, and none was backfilled. So:
-few jobs, each as large as it has to be. The ten 8-node refinement jobs (62379707 to 62379729) and the continuation
-jobs 62363741 and 62363743 were cancelled and replaced by 62405272 and 62405273.
-
-Watch (background command; it ends when all are done or one has failed):
-
-    J=62363744,62363745,62405272,62405273
-    ssh -O check nersc-ctrl                       # if it is gone, the user runs: ssh -fN nersc-ctrl
-    ssh nersc "squeue --me; sacct -j $J -X -o jobid,state,start,elapsed"
-    while true; do out=$(ssh nersc "sacct -j $J -X -n -o jobid,state,elapsed" 2>/dev/null); \
-      n=$(echo "$out" | grep -c "PENDING\|RUNNING\|COMPLETING\|REQUEUED"); \
-      if [ -n "$out" ] && [ "$n" = 0 ]; then echo "$out"; break; fi; \
-      if echo "$out" | grep -q "FAILED\|TIMEOUT\|NODE_FAIL\|OUT_OF_ME"; then echo "$out"; break; fi; sleep 600; done
-
-If 62363744 fails, 62363745 never starts: cancel it and resubmit both (lines in the "In flight" part). To resubmit
-the others:
+To train again (examples of the last round; a window that fails in a job with several windows does not stop the
+others, the job then ends with exit code 1 and the log names the window):
 
     NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0" sbatch -N 80 -t 01:58:00 --export=ALL scripts/nn_prod.sh
     NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" DZMIN=0.75 WINDOWS="1.5 2.0" STAGES="lam0ft lam3ft" FT=200 MIN1=36 sbatch -N 16 -t 01:20:00 --export=ALL scripts/nn_prod.sh
+    NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0 sbatch -N 4 --export=ALL scripts/nn_prod_eval.sh
+    NAME=prodh ZMAX=3.5 OUT=xkern35 SPLITS=train,val,test,all WINDOWS="1.5 2.0 2.5" sbatch -N 1 --export=ALL scripts/nn_xkernel.sh
 
-(add `-q premium` once it is enabled). In a job with several windows a window that fails does not stop the others;
-the job then ends with exit code 1 and the log names the window. While jobs wait or run, pull to the NERSC checkout
-only commits that leave the training code (`train.py`, `model.py`, `sht.py`, `common.py`) alone.
-
-**When (a) is done:** `NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0
-sbatch -N 4 --export=ALL scripts/nn_prod_eval.sh`; the response with the quasar grid extended to z = 3.4:
-`NAME=prodh ZMAX=3.5 OUT=xkern35 WINDOWS="1.5 2.0 2.5" sbatch -N 1 --export=ALL scripts/nn_xkernel.sh` (the window maps
-are made again in the new `OUT`); then figures and a report section as for the wide windows of `prodw`.
-
-**When (b) is done:** validation scores of the new runs against the old ones (last lines of
-`logs/spx_nnp-62405272_z<z0>_lam0ft2_s0.out` and `..._lam3ft2_s0.out`; old scores in the "In flight" part). If they are
-kept: evaluation (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 TAG=_ft2 WINDOWS="0.1 ... 1.0" sbatch -N 3 scripts/nn_prod_eval.sh`),
-response (`scripts/nn_xkernel.sh` with `RUNS=lam0ft2_s0,lam3ft2_s0` and an own `OUT`), spectra
-(`RUNS=lam0ft2_s0,lam3ft2_s0 NAME=prod TAG=_ft2 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`; `prod` holds the
-runs, `prodw` and `prodh` only link the first ones), and the sigma_8 fits again. Copy the new runs to project storage
-(rsync line below).
+While training jobs wait or run from the checkout, pull only commits that leave the training code (`train.py`,
+`model.py`, `sht.py`, `common.py`) alone.
 
 **sigma_8 on the maps below z = 1** (user, 2026-12-01): first version done on the maps as they were. Code:
 `spherexpump/nn/spectra.py` (NaMaster, on NERSC: `NSIM=200 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`, 18
@@ -124,8 +106,7 @@ To copy further runs of `prodw` to project storage (`--no-links` leaves out the 
       --include=best_params.npy --include=config.json --include=final.json --include=history.json \
       --include="bandeval_*.json" --include="xkernel_fit_*.npz" --exclude="*" runs $PROJ_DIR/SphereXPump_data/nn_prodw/
 
-**Not to be started without the user:** whole-sky maps (`sky.py apply`), which wait for the user's choice of the
-map per window; anything on the test area.
+**Released by the user on 2026-12-02:** whole-sky maps and the held-out (test) area; both are in use.
 
 **Questions open for the user.** From `docs/SIGMA8_PLAN.md`, section 7: far tail of the response free or zero beyond
 z0 + 1; prior on the scale of the LRG and BGS points; which map per window, with or without the penalty. New with the

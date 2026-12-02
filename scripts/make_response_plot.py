@@ -36,6 +36,9 @@ def jk(x):
     return np.sqrt((len(x) - 1) / len(x) * ((x - x.mean(0)) ** 2).sum(0))
 
 
+AREA = {"train": "training area", "val": "validation area", "test": "held-out area", "all": "all three areas"}
+
+
 def main():
     d, outdir = sys.argv[1], sys.argv[2]
     pairs = [x.split("=", 1) for x in (sys.argv[3] if len(sys.argv) > 3 else "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3").split(",")]
@@ -76,11 +79,11 @@ def main():
                                    "far_mean": sm(far, np.mean), "far_mean_before": float(d0[i][far].mean() / A) if far.any() else float("nan"),
                                    "height": [float(fitA(R[i]) / A), float(jk(fitA(Rj[:, i])) / A)],
                                    "mean_z": [float(mz(R[i])), float(jk(mz(Rj[:, i]))), float(mz(Rhi[i]) - mz(R[i]))]}
-        zf = np.linspace(0, 3.0, 400)
+        zf = np.linspace(0, 3.6, 480)
         ax.plot(zf, np.exp(-0.5 * ((zf - z0) / sg) ** 2), color=INK2, lw=1.0, ls=(0, (1, 1.5)), zorder=1)
         ax.axhline(0, color=INK2, lw=0.6)
         ax.set_title(f"z0 = {z0:.1f}, σ_z = {sig:.2f}", loc="left")
-        ax.set_xlim(0, min(3.0, max(1.6, z0 + 1.2, z0 + 3.2 * sig)))
+        ax.set_xlim(0, min(zs.max() + 0.1, max(1.6, z0 + 1.2, z0 + 3.2 * sig)))
         ax.set_ylim(-0.45, 1.45)
     h = [plt.Line2D([], [], color=SER[c], lw=1.4, marker="o", ms=3, mfc="white", label=lab) for c, (_, lab) in enumerate(pairs)]
     h += [plt.Line2D([], [], color=INK2, lw=0.8, ls=(0, (3, 2)), label="before the magnification correction"),
@@ -91,7 +94,7 @@ def main():
     for ax in axs[:, 0]:
         ax.set_ylabel("response to matter per unit z (scaled)")
     what = "k < 0.15 h/Mpc at each redshift" if bands == "lin" else "all bands of the loss"
-    fig.suptitle(f"Response of the production maps to matter, {'validation' if split == 'val' else 'training'} area, {what}; BGS, LRG (z ≤ 0.8) and quasars (z ≥ 0.9); "
+    fig.suptitle(f"Response of the production maps to matter, {AREA.get(split, split)}, {what}; BGS, LRG (z ≤ 0.8) and quasars (z ≥ 0.9); "
                  f"quasar magnification taken out with 5s − 2 = {S['alpha']:+.2f} ± {S['alpha_err']:.2f} (in the errors)", fontsize=9.5, x=0.01, ha="left")
     os.makedirs(outdir, exist_ok=True)
     fig.savefig(os.path.join(outdir, f"prod_06_response_corrected_{tag}.png"))

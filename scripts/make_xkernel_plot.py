@@ -86,6 +86,9 @@ def combine(L):
     return zs, R / W, J / W
 
 
+AREA = {"train": "training area", "val": "validation area", "test": "held-out area", "all": "all three areas"}
+
+
 def main():
     d, outdir = sys.argv[1], sys.argv[2]
     pairs = [x.split("=", 1) for x in (sys.argv[3] if len(sys.argv) > 3 else "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3").split(",")]
@@ -138,7 +141,7 @@ def main():
     for ax in axs[:, 0]:
         ax.set_ylabel("response to matter per unit z (scaled)")
     what = "k < 0.15 h/Mpc at each redshift" if bands == "lin" else "all bands of the loss"
-    fig.suptitle(f"Response of the production maps to matter against redshift, {'validation' if split == 'val' else 'training'} area, {what}; "
+    fig.suptitle(f"Response of the production maps to matter against redshift, {AREA.get(split, split)}, {what}; "
                  "grid windows of σ = 0.05; errors: jackknife over cells", fontsize=9.5, x=0.01, ha="left")
     os.makedirs(outdir, exist_ok=True)
     fig.savefig(os.path.join(outdir, f"prod_04_response_{split}{'' if bands == 'lin' else '_' + bands}.png"))
@@ -177,7 +180,7 @@ def main():
     axs[0].legend(fontsize=8, loc="best")
     axs[0].set_ylabel("bias ratio from the cross-spectrum")
     fig.suptitle(f"DESI tracers against each other on the same redshift windows (σ = 0.05), l ≤ {int(F['lmax'])}, "
-                 f"{'validation' if split == 'val' else 'training'} area", fontsize=9.5, x=0.01, ha="left")
+                 f"{AREA.get(split, split)}", fontsize=9.5, x=0.01, ha="left")
     fig.savefig(os.path.join(outdir, "prod_05_tracers.png"))
     json.dump(T, open(os.path.join(d, f"tracers_{split}.json"), "w"), indent=1)
     for k_, v in T.items():

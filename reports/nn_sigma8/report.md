@@ -4,7 +4,8 @@
 `NN_TODO.md`, `docs/NN_STATE.md`.
 
 The maps are the ten narrow windows z0 = 0.1 to 1.0, each without (`lam0ft_s0`) and with (`lam3ft_s0`) the
-off-window penalty, as they are: 300 + 120 training steps, one seed. The first version (2026-12-01, from "Summary of
+off-window penalty, as they are: 300 + 120 training steps, one seed (300 further steps were tried later and
+change σ_8 by under 0.01: paragraph "Refined maps"). The first version (2026-12-01, from "Summary of
 the first version" on) used the training and validation areas of the DESI footprint (9,086 deg²) and the response
 measured on the training area. **On 2026-12-02 the user released the held-out area**; the next section has the
 response from the full overlap with DESI, the comparison of the areas, and the whole sky.
@@ -139,6 +140,41 @@ left in. The response is still measured with these blocks.
 - The tables and figures above this paragraph are from before the cut; they are kept in `data/nocut/` and
   `figures_sky_nocut/`. `data/sigma8_<area>.json`, `figures/s8_10_areas.png` and `figures_sky/s8_*.png` are with the
   cut.
+
+**Refined maps: 300 further training steps change nothing that matters** (user, 2026-12-01: "let's try a bit
+harder"; runs `lam0ft2_s0` and `lam3ft2_s0`, job 62405272). The whole chain was repeated with them: whole-sky pass
+(62415801), response on all areas (62415802), spectra per area with the deep-field cut (62417291, 62417297,
+62417962, 62417963, 62418571), fits. Magnification coefficient from the refined penalised maps, all three areas:
+α = −1.44 ± 0.12 (before −1.52 ± 0.12).
+
+| mean over z0 = 0.3 to 1.0, refined maps | no penalty, simple weights | no penalty, least squares | penalty, simple weights | penalty, least squares |
+|---|---|---|---|---|
+| DESI footprint, all three areas | 0.749 ± 0.031 | 0.734 ± 0.027 (0.023, 0.019); 13.5 | 0.752 ± 0.035 | 0.732 ± 0.033 (0.022, 0.025); 10.7 |
+| the same, response zero beyond z0 + 1 | 0.756 ± 0.026 | 0.752 ± 0.024 (0.023, 0.014); 21.5 | 0.751 ± 0.029 | 0.732 ± 0.028 (0.021, 0.017); 14.3 |
+| whole sky | 0.779 ± 0.025 | 0.760 ± 0.023 (0.015, 0.019); 8.7 | 0.780 ± 0.030 | 0.764 ± 0.029 (0.015, 0.025); 11.7 |
+| the same, response zero beyond z0 + 1 | 0.787 ± 0.020 | 0.780 ± 0.018 (0.014, 0.014); 12.8 | 0.780 ± 0.024 | 0.771 ± 0.023 (0.015, 0.017); 11.7 |
+| sky outside the DESI footprint | 0.792 ± 0.028 | 0.773 ± 0.025 (0.018, 0.020); 8.7 | 0.792 ± 0.033 | 0.776 ± 0.032 (0.021, 0.026); 16.5 |
+
+- **Means.** With simple weights they move by −0.001 to +0.009 against the table above (whole sky, no penalty:
+  0.772 → 0.779), a third of the error at most. The errors agree within 0.002. The least-squares means rise by 0.003 to
+  0.025; they depend more on single windows.
+- **Single windows** (whole sky, z0 = 0.3 to 1.0): changes of 0.002 to 0.013 in size without penalty, up to 0.033
+  with it (z0 = 0.6: 0.833 → 0.800), against errors of 0.024 to 0.062. The largest common change is at z0 = 1.0: +0.013 and +0.020.
+- **No gain in signal to noise.** S/N of the lensing cross-spectrum per window, whole sky: 13.8 to 53.1 before,
+  13.9 to 52.0 after (no penalty). Fit errors per window unchanged within 0.0015.
+- **Areas against each other**: as before. Map × κ relative to the training area: held-out 0.887 (before 0.886),
+  sky outside DESI 1.033 (1.030), whole sky 1.023 (1.021); auto-spectrum 0.991, 0.976, 0.983 (0.988, 0.957, 0.972).
+- **The poor fits at z0 = 0.8 to 1.0 on the whole sky stay**: χ² 61, 61, 53 for 36 to 39 data (before 63, 64, 59).
+- This agrees with the validation scores, which rose by 0.000 to 0.006 (z0 = 0.2 to 1.0). **The maps were converged
+  for this purpose**; the first maps (`lam0ft_s0`, `lam3ft_s0`) stay the reference, and the refined ones are a check
+  of how much a different stopping point moves σ_8: under 0.01 in the mean.
+
+Files: `data/ft2/sigma8_<area>.json`, `data/ft2/areas.json`, `data/xkern_ft2/response_<area>.json`,
+`figures_ft2/` (all spectra with fits on the whole sky, `s8_10_areas.png`). Spectra and `xkernel_fit` files:
+`$PROJ_DIR/SphereXPump_data/nn_prod/spectra/spectra_prod_<area>_ft2.npz` and `.../xkern_ft2/`. Commands as at the end
+of this section with `--anchor lam3ft2_s0` for `response`, `xkern_ft2` and `spectra_prod_<area>_ft2.npz`.
+
+![sigma8 refined](figures_ft2/s8_05_sigma8.png)
 
 **Pictures of the maps** (`scripts/sky_lowres.py` on NERSC, `scripts/make_sky_maps.py` locally): every window smoothed
 to 1.5° FWHM in `figures_sky/sky_01_maps_lam0ft_s0.png` and `..._lam3ft_s0.png`; areas, exposures, stars and dust in
