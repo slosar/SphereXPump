@@ -6,7 +6,12 @@ systematics templates projected out (docs/SIGMA8_PLAN.md, section 1). CPU, envir
 Area (`--area`): the valid blocks of the set in the training and validation areas (default), in one of the three
 areas, or in all of them (the held-out area is in use since 2026-12-02, decision of the user); or the whole-sky maps
 of sky.py (`sky`, `skyout` = outside the footprint of the set), cut to the stellar density and dust reddening found
-in the training set. The NSIDE-2048 blocks are averaged to NSIDE 1024; the mask of a field is the fraction of valid blocks in the pixel (no
+in the training set. Blocks with a mean number of exposures of 18 or more are left out (`--nhits-max`; decision of
+the user, 2026-12-02: the deep fields at the ecliptic poles stay in the training but not in the spectra for
+sigma_8). There the maps depart from the rest of the sky: per NSIDE-256 pixel the mean of a map is shifted by less
+than 0.13 of the pixel rms below 18 exposures, and by 0.2 to 1.75 above 20 (z0 = 0.7 to 1.0), which the linear
+deprojection of the exposure map does not take out; 18 is the 98.5th percentile of the training set and removes 2%
+of the sky. The NSIDE-2048 blocks are averaged to NSIDE 1024; the mask of a field is the fraction of valid blocks in the pixel (no
 apodisation), times, for the spectra with lensing, the binary lensing mask (kappa.py). Fields are band-limited to
 l <= LMAX = 1535; the pixel window of NSIDE 1024 is divided out of the map spectra.
 
@@ -154,6 +159,11 @@ def run(a):
         say(f"sky: {int(ok.sum())} valid blocks; inside log10 stellar density <= {lim_s:.2f} and E(B-V) <= {lim_e:.3f} (99.9th percentiles of the "
             f"training set): {int((ok & cut).sum())}")
         ok &= cut
+    if a.nhits_max > 0:                                                      # the deep fields at the ecliptic poles (see the module text)
+        deep = t_nhits >= a.nhits_max
+        say(f"blocks with a mean number of exposures of {a.nhits_max:g} or more, left out: {int((ok & deep).sum())} "
+            f"({(ok & deep).sum() * hp.nside2pixarea(N.NSIDE_MAP, degrees=True):.0f} deg2)")
+        ok &= ~deep
     G = Grid(b, ok)
     M = G.cover
     area = hp.nside2pixarea(NSIDE, degrees=True)
@@ -377,6 +387,8 @@ def main():
     ap.add_argument("--area", default="trainval", choices=["trainval", "train", "val", "test", "all", "sky", "skyout"],
                     help="blocks of the set by area (all = training, validation and held-out areas), or the whole-sky maps of sky.py "
                          "(sky; skyout = outside the footprint of the set)")
+    ap.add_argument("--nhits-max", type=float, default=18.0, help="blocks with this mean number of SPHEREx exposures or more are left out "
+                    "(the deep fields); 0: no cut")
     ap.add_argument("--nsim", type=int, default=100, help="simulation pairs per lensing map (transfer function, scatter)")
     ap.add_argument("--skip", default="", help="templates left out of the deprojection, e.g. zodi,ebv")
     ap.add_argument("--dbias", type=int, default=1, help="0: no deprojection bias")
