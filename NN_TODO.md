@@ -166,6 +166,29 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
     **whole sky 0.771 +- 0.024** (0.785 +- 0.019 with the response zero beyond z0 + 1); fiducial 0.814.
   - Open: chi2 of the whole-sky fits at z0 = 0.8 to 1.0 is 62 to 69 for 36 to 39 data; no list of anomalous patches
     outside the DESI footprint; the verdict on the test is the user's.
+- **Training results, 2026-12-02 (premium queue; jobs 62363744, 62405272, 62405273 done, 62363745 running).**
+  - Refinement of the ten narrow maps (300 further steps; runs `lam0ft2_s0`, `lam3ft2_s0` in `prod`), validation score
+    old -> new, no penalty / penalty: 0.1: 0.9058 -> 0.9188 / 0.9054 -> 0.9335; 0.2: 0.9503 -> 0.9526 / 0.9493 ->
+    0.9520; 0.3: 0.9052 -> 0.9076 / 0.9050 -> 0.9061; 0.4: 0.8460 -> 0.8461 / 0.8444 -> 0.8447; 0.5: 0.8122 -> 0.8131 /
+    0.8055 -> 0.8078; 0.6: 0.7967 -> 0.7984 / 0.7859 -> 0.7917; 0.7: 0.7827 -> 0.7845 / 0.7716 -> 0.7766; 0.8: 0.7619 ->
+    0.7654 / 0.7460 -> 0.7516; 0.9: 0.6812 -> 0.6841 / 0.6542 -> 0.6594; 1.0: 0.5365 -> 0.5385 / 0.4873 -> 0.4889.
+    Gains of 0.000 to 0.006 except at z0 = 0.1 (0.013, 0.028). The kept step is well before the end in most runs
+    (24 to 161 of 300; at the last step only for 0.1 and for the penalised 0.6 and 0.7): the maps are at their best
+    validation score, further steps only raise the training score. So the maps are converged now.
+  - New windows (set `prodh`), validation (training) score: z0 = 1.5: `lam0_s0` 0.4505 (0.4574), kept step 386 of 600,
+    `lam0ft_s0` 0.4509, `lam3ft_s0` 0.4508; z0 = 2.0: 0.2820 (0.3154), kept step 266 of 600, `lam0ft_s0` 0.2825,
+    `lam3ft_s0` 0.2782; z0 = 2.5: 0.1605 (0.2168), kept step 484 of 600, `lam0ft_s0` 0.1638. 600 steps were enough.
+  - Queued for the refined maps (2026-12-02 04:30 PST): whole-sky pass 62415801, response on all areas 62415802
+    (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 OUT=xkern_ft2`). Spectra per area with `TAG=_<area>_ft2` to be submitted when
+    the CPU debug queue has room (limit: five submitted jobs).
+- **Deep fields (user, 2026-12-02): they stay in the training; blocks with a mean of 18 or more SPHEREx exposures are
+  left out of the spectra for sigma_8** (`spectra.py --nhits-max 18`, the default now). How 18 was found: per
+  NSIDE-256 pixel the mean of every map against the number of exposures; below 18 the shift is under 0.13 of the pixel
+  rms in all windows, at 18 to 20 it reaches 0.26 (z0 = 1.0), above 25 it is 0.3 to 1.75 for z0 = 0.6 to 1.0. 18 is the
+  98.5th percentile of the training set; the cut removes 543 deg2 of the 25,640 deg2 of the sky used (143 deg2 inside
+  the DESI footprint). The response is still measured with these blocks. Spectra with the cut: jobs 62415705, 62415707,
+  62415708, 62415710, 62415711; results without the cut are in `reports/nn_sigma8/data/nocut/` and
+  `figures_sky_nocut/`.
 - **Premium, 2026-12-02 02:04 PST:** enabled by the user in Iris (an hour to reach Slurm); the four training jobs
   62363744, 62363745, 62405272, 62405273 were moved with `scontrol update jobid=<id> qos=premium`.
 - **Queue, 2026-12-02 00:20 PST (user: go with all premium, repackaging the refinement jobs).** `lam0_s0` (600 steps)

@@ -4,21 +4,29 @@ Updated 2026-12-01. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-02, 02:45 PST)
+## 0. Start here (state on 2026-12-02, 04:30 PST)
 
 Everything is committed and pushed (`origin` and `nersc`). A restart of the local machine loses only the background
 watcher of the jobs and whatever local fit was running (both are restarted with the lines below). History with all
 numbers: "In flight" part of `NN_TODO.md` (third round). Decisions of the user are listed there too.
 
-**Four jobs are queued on NERSC, in the premium queue** (state 2026-12-02 02:45 PST; `scripts/nn_prod.sh`; repackaged that night, see
-below). Done already: `lam0_s0` with 600 steps for z0 = 1.5 and 2.0 (jobs 62363740, 62363742, 1 h 43 min each).
+**Training is done except one job** (state 2026-12-02 04:30 PST; scores in the "In flight" part): the refinement of
+the ten narrow maps (62405272: runs `lam0ft2_s0`, `lam3ft2_s0` in `prod`) and the new windows z0 = 1.5 and 2.0
+(`prodh`) are finished; 62363745 (`lam0ft` and `lam3ft` of z0 = 2.5, premium queue) is running.
 
-| what | job | nodes, limit | set | runs it makes |
-|---|---|---|---|---|
-| (a) new window z0 = 2.5: stage `lam0`, 600 steps | 62363744 | 8, 1 h 58 min | `prodh` | `z2500_lam0_s0` |
-| the same window, `lam0ft` + `lam3ft`, 200 steps each, afterok on 62363744 | 62363745 | 8, 1 h 20 min | `prodh` | `z2500_lam0ft_s0`, `z2500_lam3ft_s0` |
-| (a) new windows z0 = 1.5 and 2.0, `lam0ft` + `lam3ft`, 200 steps each | 62405273 | 16, 1 h 20 min | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
-| (b) refinement of the ten narrow windows z0 = 0.1 to 1.0, side by side: 300 further steps for each of the two maps | 62405272 | 80, 1 h 58 min | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
+**In flight for sigma_8:**
+
+- Spectra with the deep fields cut out (user's decision; `--nhits-max 18` is the default of `spectra.py`): jobs
+  62415705 (all), 62415707 (sky), 62415708 (train), 62415710 (test), 62415711 (skyout), `NAME=prod AREA=<area>
+  TAG=_<area> NSIM=200`. When done: copy `prod/runs/spectra/spectra_prod_<area>.npz` to `reports/nn_sigma8/data/` and
+  rerun the commands of the first section of `reports/nn_sigma8/report.md` (fits per area, `compare_areas.py`,
+  figures). The results without the cut are kept in `reports/nn_sigma8/data/nocut/`.
+- The same chain for the refined maps: whole-sky pass 62415801 (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0
+  scripts/nn_sky.sh`), response on all areas 62415802 (`OUT=xkern_ft2`). Still to submit (the CPU debug queue takes
+  five jobs at a time): `for A in all train test sky skyout; do NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 AREA=$A
+  TAG=_${A}_ft2 NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh; done`, then the fits with
+  `--split all` on `prod/runs/xkern_ft2/xkernel_fit_*.npz`.
+- New windows, when 62363745 is done: evaluation and response (lines further down, "When (a) is done").
 
 **Whole sky and held-out area (user, 2026-12-02): done**, first section of `reports/nn_sigma8/report.md`, which also
 lists the commands. The held-out area is in use since then. Whole-sky maps: `$PSCRATCH/spherex_ls/nn/prod/sky/`
