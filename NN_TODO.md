@@ -146,7 +146,15 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
     unresolved objects and instrument noise are tangled in the maps, so no split of the data separates them; DESI x
     lensing would be the clean check but is known to be biased, because the DESI systematics weights correlate with
     kappa (they have pulled real signal from somewhere). The test area (20%) is meant for the final measurement.
-- **Refinement of the ten narrow maps, queued 2026-12-01 evening** (user: they are not quite converged, try a bit
+- **Queue, 2026-12-02 00:20 PST (user: go with all premium, repackaging the refinement jobs).** `lam0_s0` (600 steps)
+  of z0 = 1.5 and 2.0 finished after 15.5 hours of waiting (62363740, 62363742). Of the fourteen other jobs twelve had
+  gained no age: only two pending jobs of a user age at a time. Premium is not enabled for the user on `m4895_g`
+  (`Invalid qos specification`): the PI enables it per user in Iris; then `scontrol update jobid=<id> qos=gpu_premium`
+  for the four jobs. Repackaged in the regular queue meanwhile: **62405272** (80 nodes, the ten refinement windows side
+  by side, replaces 62379707 to 62379729), **62405273** (16 nodes, `lam0ft` + `lam3ft` of z0 = 1.5 and 2.0, replaces
+  62363741 and 62363743); kept: **62363744** (`lam0` of z0 = 2.5) and its dependent **62363745**. About 180 node-hours
+  at the regular rate, twice that in premium; 724 of 2,000 GPU node-hours were left.
+- **Refinement of the ten narrow maps, queued 2026-12-01 evening** (the ten jobs below were replaced by 62405272) (user: they are not quite converged, try a bit
   harder overnight): jobs 62379707, 62379710, 62379711, 62379713, 62379714, 62379715, 62379721, 62379723, 62379727,
   62379729 for z0 = 0.1 ... 1.0 (`NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS=<z0> sbatch -N 8
   -t 01:58:00 scripts/nn_prod.sh`, new stages of the script). Runs `<ztag>_lam0ft2_s0` (300 steps at 1e-3 from

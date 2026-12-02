@@ -4,23 +4,43 @@ Updated 2026-12-01. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-01, evening)
+## 0. Start here (state on 2026-12-02, 00:20 PST)
 
 Everything is committed and pushed (`origin` and `nersc`). A restart of the local machine loses only the background
 watcher of the jobs and whatever local fit was running (both are restarted with the lines below). History with all
 numbers: "In flight" part of `NN_TODO.md` (third round). Decisions of the user are listed there too.
 
-**Sixteen jobs are queued on NERSC, all 8 GPU nodes, `scripts/nn_prod.sh`:**
+**Four jobs are queued on NERSC** (state 2026-12-02 00:20 PST; `scripts/nn_prod.sh`; repackaged that night, see
+below). Done already: `lam0_s0` with 600 steps for z0 = 1.5 and 2.0 (jobs 62363740, 62363742, 1 h 43 min each).
 
-| what | jobs | set | runs they make |
-|---|---|---|---|
-| (a) three new windows beyond z = 1: z0 = 1.5, 2.0, 2.5, sigma_z = 0.375; stage `lam0` with 600 steps | 62363740 (1.5), 62363742 (2.0), 62363744 (2.5) | `prodh` | `<ztag>_lam0_s0` |
-| the same, `lam0ft` + `lam3ft`, 200 steps each, afterok on the line above | 62363741, 62363743, 62363745 | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
-| (b) refinement of the ten narrow windows z0 = 0.1 to 1.0 (user: not quite converged, try harder): 300 further steps for each of the two maps | 62379707, 62379710, 62379711, 62379713, 62379714, 62379715, 62379721, 62379723, 62379727, 62379729 (z0 = 0.1 ... 1.0 in this order) | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
+| what | job | nodes, limit | set | runs it makes |
+|---|---|---|---|---|
+| (a) new window z0 = 2.5: stage `lam0`, 600 steps | 62363744 | 8, 1 h 58 min | `prodh` | `z2500_lam0_s0` |
+| the same window, `lam0ft` + `lam3ft`, 200 steps each, afterok on 62363744 | 62363745 | 8, 1 h 20 min | `prodh` | `z2500_lam0ft_s0`, `z2500_lam3ft_s0` |
+| (a) new windows z0 = 1.5 and 2.0, `lam0ft` + `lam3ft`, 200 steps each | 62405273 | 16, 1 h 20 min | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
+| (b) refinement of the ten narrow windows z0 = 0.1 to 1.0, side by side: 300 further steps for each of the two maps | 62405272 | 80, 1 h 58 min | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
+
+**Premium queue (user, 2026-12-02: go with all premium).** Not possible yet: the QOS `gpu_premium` is not enabled for
+user `anze` on `m4895_g` (`sbatch: Invalid qos specification`; `sacctmgr show assoc user=anze account=m4895_g
+format=qos` has no premium). The PI or a PI proxy enables it per user in Iris (iris.nersc.gov, project m4895, the
+user's row, "Premium" for the GPU allocation). Once it is on (check with the `sacctmgr` line), move the four jobs
+(the limit is five submitted premium jobs per user):
+
+    for j in 62363744 62363745 62405272 62405273; do ssh nersc "scontrol update jobid=$j qos=gpu_premium"; done
+
+Cost: premium is charged twice the regular rate (four times once the project has used 20% of its allocation on
+premium). The four jobs are about 180 node-hours at the regular rate; 724 of 2,000 GPU node-hours were left on
+2026-12-02.
+
+**Why repackaged.** Only two pending jobs of a user gain age priority at a time, in the order of submission among the
+jobs that are eligible (seen on 2026-12-02: 12 of 14 pending jobs had no age after 10 to 18 hours). With one job per
+window the sixteen jobs would have been served two at a time, about 15 hours per pair, and none was backfilled. So:
+few jobs, each as large as it has to be. The ten 8-node refinement jobs (62379707 to 62379729) and the continuation
+jobs 62363741 and 62363743 were cancelled and replaced by 62405272 and 62405273.
 
 Watch (background command; it ends when all are done or one has failed):
 
-    J=62363740,62363741,62363742,62363743,62363744,62363745,62379707,62379710,62379711,62379713,62379714,62379715,62379721,62379723,62379727,62379729
+    J=62363744,62363745,62405272,62405273
     ssh -O check nersc-ctrl                       # if it is gone, the user runs: ssh -fN nersc-ctrl
     ssh nersc "squeue --me; sacct -j $J -X -o jobid,state,start,elapsed"
     while true; do out=$(ssh nersc "sacct -j $J -X -n -o jobid,state,elapsed" 2>/dev/null); \
@@ -28,10 +48,15 @@ Watch (background command; it ends when all are done or one has failed):
       if [ -n "$out" ] && [ "$n" = 0 ]; then echo "$out"; break; fi; \
       if echo "$out" | grep -q "FAILED\|TIMEOUT\|NODE_FAIL\|OUT_OF_ME"; then echo "$out"; break; fi; sleep 600; done
 
-If a `lam0` job of (a) fails, its dependent never starts: cancel it and resubmit both (lines in the "In flight" part).
-A refinement job that fails is resubmitted alone: `NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS=<z0>
-sbatch -N 8 -t 01:58:00 --export=ALL scripts/nn_prod.sh`. While jobs wait or run, pull to the NERSC checkout only
-commits that leave the training code (`train.py`, `model.py`, `sht.py`, `common.py`) alone.
+If 62363744 fails, 62363745 never starts: cancel it and resubmit both (lines in the "In flight" part). To resubmit
+the others:
+
+    NAME=prod STAGES="lam0ft2 lam3ft2" FT2=300 MIN2=54 WINDOWS="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0" sbatch -N 80 -t 01:58:00 --export=ALL scripts/nn_prod.sh
+    NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" DZMIN=0.75 WINDOWS="1.5 2.0" STAGES="lam0ft lam3ft" FT=200 MIN1=36 sbatch -N 16 -t 01:20:00 --export=ALL scripts/nn_prod.sh
+
+(add `-q premium` once it is enabled). In a job with several windows a window that fails does not stop the others;
+the job then ends with exit code 1 and the log names the window. While jobs wait or run, pull to the NERSC checkout
+only commits that leave the training code (`train.py`, `model.py`, `sht.py`, `common.py`) alone.
 
 **When (a) is done:** `NAME=prodh ALLW="0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.5 2.0 2.5" RUNS=lam0ft_s0,lam3ft_s0
 sbatch -N 4 --export=ALL scripts/nn_prod_eval.sh`; the response with the quasar grid extended to z = 3.4:
@@ -39,7 +64,7 @@ sbatch -N 4 --export=ALL scripts/nn_prod_eval.sh`; the response with the quasar 
 are made again in the new `OUT`); then figures and a report section as for the wide windows of `prodw`.
 
 **When (b) is done:** validation scores of the new runs against the old ones (last lines of
-`logs/spx_nnp-<job>_z<z0>_lam0ft2_s0.out` and `..._lam3ft2_s0.out`; old scores in the "In flight" part). If they are
+`logs/spx_nnp-62405272_z<z0>_lam0ft2_s0.out` and `..._lam3ft2_s0.out`; old scores in the "In flight" part). If they are
 kept: evaluation (`NAME=prod RUNS=lam0ft2_s0,lam3ft2_s0 TAG=_ft2 WINDOWS="0.1 ... 1.0" sbatch -N 3 scripts/nn_prod_eval.sh`),
 response (`scripts/nn_xkernel.sh` with `RUNS=lam0ft2_s0,lam3ft2_s0` and an own `OUT`), spectra
 (`RUNS=lam0ft2_s0,lam3ft2_s0 NAME=prod TAG=_ft2 sbatch -q debug -t 00:30:00 scripts/nn_spectra.sh`; `prod` holds the
@@ -217,6 +242,10 @@ OUTLIER bit unless named `cnn` or `shuffle` (`config.json` of the run says: `out
 
 See the end of `NN_TODO.md` ("In flight"), which is updated whenever something is submitted
 or collected. `squeue --me` and `sacct -u $USER -S <date> -X` on NERSC show the truth.
+
+Queue notes, the short version (2026-12-02): priority = base of the queue + one point per minute of waiting, but only
+two pending jobs of a user gain age at a time; nothing of ours was backfilled in 18 hours on 2026-12-01; premium has to
+be enabled per user in Iris. So submit few jobs.
 
 Queue notes (seen on 2026-11-24): the GPU partition was full, a 1-node debug job waited about
 two hours and 8-node regular jobs longer. Seen on 2026-11-30 and 12-01: a 32-node job of 2 h 20 min in `gpu_regular`
