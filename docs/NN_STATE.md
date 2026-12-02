@@ -20,6 +20,23 @@ below). Done already: `lam0_s0` with 600 steps for z0 = 1.5 and 2.0 (jobs 623637
 | (a) new windows z0 = 1.5 and 2.0, `lam0ft` + `lam3ft`, 200 steps each | 62405273 | 16, 1 h 20 min | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
 | (b) refinement of the ten narrow windows z0 = 0.1 to 1.0, side by side: 300 further steps for each of the two maps | 62405272 | 80, 1 h 58 min | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
 
+**Whole sky and held-out area (user, 2026-12-02; decisions in the "In flight" part).** Submitted 01:20 PST, all in the
+debug queues:
+
+| job | script | what | output |
+|---|---|---|---|
+| 62408414 | `nn_sky_prep.sh` (CPU) | tiles inside the ACT or Planck lensing mask, Gaia stellar density | `$PSCRATCH/spherex_ls/nn/prod/sky/tiles.npy`, `star_map_nside128.npy` |
+| 62408415 | `nn_sky.sh` (8 GPU nodes, afterok on the prep) | the ten narrow windows, both maps, applied to all those tiles in one pass | `prod/sky/map_<ztag>_<run>.npy`, `valid.npy`, `nhits.npy`, `rms.npy` |
+| 62408416 | `nn_xkernel.sh` (3 GPU nodes; `NAME=prodw OUT=xkern_all SPLITS=train,val,test,all`) | response on every area and on all three together | `prodw/runs/xkern_all/xkernel_fit_<ztag>.npz` |
+| 62408417, 62408419, 62408420 | `nn_spectra.sh` (CPU; `NAME=prod AREA=train / test / all`) | spectra per area of the DESI footprint | `prod/runs/spectra/spectra_prod_<area>.npz` |
+
+Next, when 62408415 is done: `NAME=prod AREA=sky TAG=_sky NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL
+scripts/nn_spectra.sh` and the same with `skyout` (the whole sky, and the sky outside the DESI footprint). Then
+locally: copy the `xkernel_fit` files of `xkern_all` to `reports/nn_sigma8/data/xkern_all/` and the spectra files to
+`reports/nn_sigma8/data/`; `python -m spherexpump.nn.response <xkern_all> --splits train,val,test` and `--splits
+all`; the sigma_8 fits per area with the response of all areas; the comparison of training area, held-out area and
+whole sky (the user's test: if map x kappa and the auto-spectra agree, this stage is finished).
+
 **Premium queue (user, 2026-12-02: go with all premium).** Not possible yet: the QOS `gpu_premium` is not enabled for
 user `anze` on `m4895_g` (`sbatch: Invalid qos specification`; `sacctmgr show assoc user=anze account=m4895_g
 format=qos` has no premium). The PI or a PI proxy enables it per user in Iris (iris.nersc.gov, project m4895, the
