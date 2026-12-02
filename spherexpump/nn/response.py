@@ -247,7 +247,9 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--splits", default="train,val", help="areas; never the test area before the final model is chosen")
     ap.add_argument("--bands", default="lin", choices=["lin", "all"])
+    ap.add_argument("--anchor", default=ANCHOR_RUN, help="run whose maps anchor alpha (the penalised maps), e.g. lam3ft2_s0 for the refined maps")
     a = ap.parse_args()
+    globals()["ANCHOR_RUN"] = a.anchor
     run(a.dir, tuple(a.splits.split(",")), a.bands)
 
 

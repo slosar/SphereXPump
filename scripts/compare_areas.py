@@ -29,7 +29,7 @@ plt.rcParams.update({
 })
 LAB = dict(train="training area", val="validation area", test="held-out area", all="training + validation + held-out", trainval="training + validation",
            sky="whole sky", skyout="sky outside the DESI footprint")
-RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3"}
+RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3", "lam0ft2_s0": "no penalty, refined", "lam3ft2_s0": "penalty λ = 3, refined"}
 DS = "act+planck_noact"
 
 

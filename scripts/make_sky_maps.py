@@ -21,7 +21,7 @@ from matplotlib.colors import LinearSegmentedColormap, ListedColormap
 
 INK = "#0b0b0b"
 GREY = "#d6d5d0"
-RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3"}
+RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3", "lam0ft2_s0": "no penalty, refined", "lam3ft2_s0": "penalty λ = 3, refined"}
 plt.rcParams.update({"font.size": 9, "text.color": INK, "figure.facecolor": "white", "savefig.dpi": 130, "figure.dpi": 130})
 
 

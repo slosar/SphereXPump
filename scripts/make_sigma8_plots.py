@@ -32,7 +32,7 @@ plt.rcParams.update({
     "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.spines.top": False,
     "axes.spines.right": False, "lines.linewidth": 1.4, "legend.frameon": False, "figure.facecolor": "white",
 })
-RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3"}
+RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3", "lam0ft2_s0": "no penalty, refined", "lam3ft2_s0": "penalty λ = 3, refined"}
 DSLAB = {"act+planck_noact": "ACT + Planck outside ACT", "act": "ACT DR6", "planck": "Planck PR4"}
 
 
