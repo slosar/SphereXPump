@@ -56,6 +56,7 @@ from . import kernel as K
 
 TRACERS = {"BGS_BRIGHT": (0.0, 0.5), "LRG": (0.4, 1.1), "ELG_LOPnotqso": (0.8, 1.6), "QSO": (0.8, 3.5)}
 SPLITS = K.SPLITS
+AREAS = SPLITS + ["all"]       # "all": training, validation and held-out areas together (user, 2026-12-02)
 KMAX_LIN = 0.15          # h / Mpc: "lin" keeps, for every grid window, the bands with l <= KMAX_LIN x chi(z of the window)
 KEYS = ("C", "S", "X", "c", "mm")
 
@@ -131,7 +132,7 @@ def fit(run_dir, zt):
         mm = np.array([sm(M[:, fmj[i], fmj[i]]) / Wd for i in range(len(maps))])
         return dict(C=C, S=S, X=Xr, c=c, mm=mm)
 
-    for sp in [x for x in SPLITS if x + "_G" in d.files]:
+    for sp in [x for x in AREAS if x + "_G" in d.files]:
         s = K.Sums(path, sp)
         Q, Qc = d[sp + "_Q"], d[sp + "_Qc"]
         for bn, b in bsets.items():
@@ -178,7 +179,7 @@ def bands(run_dir, zt, kmaxs=(0.15, 0.2, 0.3, 0.4)):
         Sh = np.diag(Q)[None] * f[:, None] / Wd
         return C - Sh, Sh, np.array([M[:, fmj[i], fs] / Wd for i in range(len(maps))])        # [nb, ns], [nb, ns], [nmaps, nb, ns]
 
-    for sp in [x for x in SPLITS if x + "_G" in d.files]:
+    for sp in [x for x in AREAS if x + "_G" in d.files]:
         s = K.Sums(path, sp)
         Q, Qc = d[sp + "_Q"], d[sp + "_Qc"]
         res = [one(M, X, Q if n == 0 else Q - Qc[n - 1]) for n, (M, X) in enumerate(s.samples())]
@@ -338,7 +339,7 @@ def run(a):
     anyb = torch.as_tensor(np.any(bases, 0), device=dev)
     ct = torch.as_tensor(cell, device=dev)
     for sp in a.splits.split(","):
-        dom = ms.domain(F, anyb & torch.as_tensor(split == SPLITS.index(sp), device=dev), ct, X, sp)
+        dom = ms.domain(F, anyb if sp == "all" else anyb & torch.as_tensor(split == SPLITS.index(sp), device=dev), ct, X, sp)
         Qc = np.zeros((len(dom["cells"]), ns, ns))
         for it in range(nt):
             j = np.flatnonzero(sl_tr == it)
@@ -359,7 +360,7 @@ def main():
     ap.add_argument("--sigw", type=float, default=0.05, help="sigma of the Gaussian redshift windows; centres are 2 sigma apart")
     ap.add_argument("--zmax", type=float, default=3.0, help="no windows beyond this redshift")
     ap.add_argument("--nmin", type=float, default=10000, help="windows with fewer (weighted) galaxies are flagged")
-    ap.add_argument("--splits", default="train,val", help="areas to measure on; test only for the finally chosen model")
+    ap.add_argument("--splits", default="train,val", help="areas to measure on: train, val, test (the held-out area), all (the three together)")
     ap.add_argument("--out", default="xkern", help="subdirectory of runs/ for the output")
     ap.add_argument("--nproc", type=int, default=16)
     ap.add_argument("--fit", default="", help="only fit: directory with xkernel_<ztag>.npz (no GPU needed)")

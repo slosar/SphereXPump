@@ -146,6 +146,13 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
     unresolved objects and instrument noise are tangled in the maps, so no split of the data separates them; DESI x
     lensing would be the clean check but is known to be biased, because the DESI systematics weights correlate with
     kappa (they have pulled real signal from somewhere). The test area (20%) is meant for the final measurement.
+- **Decisions of the user, 2026-12-02:** apply the maps we have to the whole sky (debug queue if it fits); measure
+  the response again on the full overlap with DESI, training + validation + held-out area together (**the held-out
+  area is in use from now on**); if map x kappa and the map auto-spectra agree between the training area, the held-out
+  area and the whole sky, "we call it a day". The error will be dominated by the response, which the user accepts as
+  the limit to be in. Code for this: `sky.py` (all windows in one pass, tiles inside the ACT or Planck lensing mask,
+  `scripts/nn_sky_prep.sh` then `scripts/nn_sky.sh`), `xkernel.py --splits ...,test,all`, `spectra.py --area train |
+  val | test | all | sky | skyout`.
 - **Queue, 2026-12-02 00:20 PST (user: go with all premium, repackaging the refinement jobs).** `lam0_s0` (600 steps)
   of z0 = 1.5 and 2.0 finished after 15.5 hours of waiting (62363740, 62363742). Of the fourteen other jobs twelve had
   gained no age: only two pending jobs of a user age at a time. Premium is not enabled for the user on `m4895_g`

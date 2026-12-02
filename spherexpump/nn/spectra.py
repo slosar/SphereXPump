@@ -3,8 +3,10 @@ systematics templates projected out (docs/SIGMA8_PLAN.md, section 1). CPU, envir
 
     python -m spherexpump.nn.spectra --name prodw --z0 0.1,0.2,...,1.0 --runs lam0ft_s0,lam3ft_s0 --out <directory>
 
-Area: the valid blocks of the training and validation areas of the set (never the test area). The NSIDE-2048
-blocks are averaged to NSIDE 1024; the mask of a field is the fraction of valid blocks in the pixel (no
+Area (`--area`): the valid blocks of the set in the training and validation areas (default), in one of the three
+areas, or in all of them (the held-out area is in use since 2026-12-02, decision of the user); or the whole-sky maps
+of sky.py (`sky`, `skyout` = outside the footprint of the set), cut to the stellar density and dust reddening found
+in the training set. The NSIDE-2048 blocks are averaged to NSIDE 1024; the mask of a field is the fraction of valid blocks in the pixel (no
 apodisation), times, for the spectra with lensing, the binary lensing mask (kappa.py). Fields are band-limited to
 l <= LMAX = 1535; the pixel window of NSIDE 1024 is divided out of the map spectra.
 
@@ -106,25 +108,61 @@ def run(a):
     root = N.root(a.name)
     z0s, runs = [float(z) for z in a.z0.split(",")], a.runs.split(",")
     B = np.load(os.path.join(root, "blocks.npz"))
-    b = B["b"]
     baux = np.load(os.path.join(root, "baux.npy"))
-    ok = N.block_valid(root, baux) & (B["split"] < 2)                       # training and validation areas only
+    okset = N.block_valid(root, baux)
+    npix2 = hp.nside2npix(N.NSIDE_MAP)
     maps = {}
-    for r in runs:
-        for z in z0s:
-            m = np.load(os.path.join(root, "runs", f"{N.ztag(z)}_{r}", "map.npy"))
-            ok &= np.isfinite(m)
-            maps[r, z] = m
+    if a.area in ("sky", "skyout"):                                          # whole-sky maps of sky.py
+        from .sky import sky_dir
+        sd = sky_dir(a.name)
+        va = np.load(os.path.join(sd, "valid.npy"))
+        b = np.flatnonzero(va > 0).astype(np.int64)
+        t_valid, t_nhits, t_rms = va[b], np.load(os.path.join(sd, "nhits.npy"))[b], np.load(os.path.join(sd, "rms.npy"))[b]
+        t_outl = np.zeros(len(b), np.float32)
+        star = np.load(os.path.join(sd, "star_map_nside128.npy")).astype(np.float64)
+        t_stars = np.empty(len(b), np.float32)
+        for lo in range(0, len(b), 1 << 22):
+            th, ph = hp.pix2ang(N.NSIDE_MAP, b[lo:lo + (1 << 22)], nest=True)
+            t_stars[lo:lo + (1 << 22)] = np.log10(np.maximum(hp.get_interp_val(star, th, ph, nest=True), 10.0))
+        inset, bad = np.zeros(npix2, bool), np.zeros(npix2, bool)
+        inset[B["b"]] = True
+        bad[B["b"][~okset & (baux[:, 1] >= 0.5)]] = True                     # anomalous patches of the set
+        ok = (t_valid >= 0.5) & ~bad[b]
+        if a.area == "skyout":
+            ok &= ~inset[b]
+        for r in runs:
+            for z in z0s:
+                m = np.load(os.path.join(sd, f"map_{N.ztag(z)}_{r}.npy"))[b]
+                ok &= np.isfinite(m)
+                maps[r, z] = m
+    else:                                                                    # the blocks of the set, by area
+        b = B["b"]
+        sel = dict(trainval=B["split"] < 2, train=B["split"] == 0, val=B["split"] == 1, test=B["split"] == 2, all=np.ones(len(b), bool))[a.area]
+        ok = okset & sel
+        t_valid, t_nhits, t_outl, t_stars, t_rms = baux[:, 1], baux[:, 2], baux[:, 3], baux[:, 0], np.load(os.path.join(root, "rms.npy"))
+        for r in runs:
+            for z in z0s:
+                m = np.load(os.path.join(root, "runs", f"{N.ztag(z)}_{r}", "map.npy"))
+                ok &= np.isfinite(m)
+                maps[r, z] = m
+    ra, dec = hp.pix2ang(N.NSIDE_MAP, b, nest=True, lonlat=True)
+    ebv = sfd_ebv(ra, dec)
+    if a.area in ("sky", "skyout"):                                          # stay inside the conditions of the training set
+        rs, ds = hp.pix2ang(N.NSIDE_MAP, B["b"][okset][::50], nest=True, lonlat=True)
+        lim_s, lim_e = float(np.percentile(baux[okset, 0], 99.9)), float(np.percentile(sfd_ebv(rs, ds), 99.9))
+        cut = (t_stars <= lim_s) & (ebv <= lim_e)
+        say(f"sky: {int(ok.sum())} valid blocks; inside log10 stellar density <= {lim_s:.2f} and E(B-V) <= {lim_e:.3f} (99.9th percentiles of the "
+            f"training set): {int((ok & cut).sum())}")
+        ok &= cut
     G = Grid(b, ok)
     M = G.cover
     area = hp.nside2pixarea(NSIDE, degrees=True)
-    say(f"set {a.name}: {ok.sum()} valid training and validation blocks, {M.sum() * area:.0f} deg2; {len(z0s)} windows x {len(runs)} runs")
+    say(f"set {a.name}, area {a.area}: {ok.sum()} valid blocks, {M.sum() * area:.0f} deg2; {len(z0s)} windows x {len(runs)} runs")
 
     # ---- templates on the blocks
-    ra, dec = hp.pix2ang(N.NSIDE_MAP, b, nest=True, lonlat=True)
     elat = hp.Rotator(coord=["C", "E"])(ra, dec, lonlat=True)[1]
-    tb = dict(nhits=baux[:, 2], rms=np.load(os.path.join(root, "rms.npy")), valid=baux[:, 1], outlier=baux[:, 3], stars=baux[:, 0],
-              ebv=sfd_ebv(ra, dec), zodi=1.0 / np.maximum(np.abs(np.sin(np.radians(elat))), 0.05))
+    tb = dict(nhits=t_nhits, rms=t_rms, valid=t_valid, outlier=t_outl, stars=t_stars,
+              ebv=ebv, zodi=1.0 / np.maximum(np.abs(np.sin(np.radians(elat))), 0.05))
     tnames = [t for t in TEMPLATES if t not in a.skip.split(",")]
     for t in list(tnames):
         v = tb[t][ok]
@@ -336,6 +374,9 @@ def main():
     ap.add_argument("--runs", default="lam0ft_s0,lam3ft_s0")
     ap.add_argument("--out", default=os.path.join(C.OUT_ROOT, "nn", "prodw", "runs", "spectra"))
     ap.add_argument("--tag", default="")
+    ap.add_argument("--area", default="trainval", choices=["trainval", "train", "val", "test", "all", "sky", "skyout"],
+                    help="blocks of the set by area (all = training, validation and held-out areas), or the whole-sky maps of sky.py "
+                         "(sky; skyout = outside the footprint of the set)")
     ap.add_argument("--nsim", type=int, default=100, help="simulation pairs per lensing map (transfer function, scatter)")
     ap.add_argument("--skip", default="", help="templates left out of the deprojection, e.g. zodi,ebv")
     ap.add_argument("--dbias", type=int, default=1, help="0: no deprojection bias")

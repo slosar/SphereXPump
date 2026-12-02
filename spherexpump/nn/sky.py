@@ -53,14 +53,14 @@ def _gaia(tile):
     return tile, np.bincount(p - 16 * tile, minlength=16)[:16], float((p32 == tile).mean())
 
 
-def prep(name, nproc):
+def prep(name, nproc, union=False):
     import healpy as hp
 
     from ..parallel import log, pool_imap
     out = sky_dir(name)
     os.makedirs(out, exist_ok=True)
     npix = hp.nside2npix(N.NSIDE_MAP)
-    if not os.path.exists(os.path.join(out, "kmask.npy")):
+    if not union and not os.path.exists(os.path.join(out, "kmask.npy")):
         alm = np.asarray(hp.read_alm(os.path.join(KAPPA_DIR, "PR4_klm_dat_p.fits")), dtype=np.complex128)
         l, m = hp.Alm.getlm(LMAX_KAPPA)
         alm = alm[hp.Alm.getidx(hp.Alm.getlmax(alm.size), l, m)]
@@ -77,10 +77,21 @@ def prep(name, nproc):
             kmask[p] = hp.get_interp_val(mask, th, ph) > 0.9
         np.save(os.path.join(out, "kmask.npy"), kmask)
         log(f"lensing mask: {kmask.mean():.4f} of the sky")
-    kmask = np.load(os.path.join(out, "kmask.npy"))
+    if union:                                               # ACT DR6 or Planck PR4, the masks prepared by kappa.py
+        from . import kappa as KP
+        kmask = np.zeros(npix, bool)
+        for src in ("act_dr6", "planck_pr4"):
+            kmask |= np.load(os.path.join(KP.kdir(src), "mask.npy")) > KP.MASK_THR[src]
+        np.save(os.path.join(out, "kmask_union.npy"), kmask)
+        log(f"union of the ACT and Planck lensing masks: {kmask.mean():.4f} of the sky")
+    else:
+        kmask = np.load(os.path.join(out, "kmask.npy"))
     tiles = np.flatnonzero(kmask.reshape(C.NTILE, -1).any(1))
+    from ..geometry import tile_path
+    have = np.array([os.path.exists(tile_path(int(t))) for t in tiles])
+    tiles = tiles[have]
     np.save(os.path.join(out, "tiles.npy"), tiles)
-    log(f"{len(tiles)} of {C.NTILE} tiles have pixels inside the lensing mask")
+    log(f"{len(tiles)} of {C.NTILE} tiles have pixels inside the lensing mask and a SPHEREx cube ({int((~have).sum())} without a cube)")
     if not os.path.exists(os.path.join(out, "star_map_nside128.npy")):
         need = np.unique(np.concatenate([tiles, hp.get_all_neighbours(32, tiles, nest=True).ravel()]))
         need = need[need >= 0].tolist()
@@ -111,11 +122,17 @@ def _prep_tile(tile):
     a = np.where(valid, np.minimum(nh, 63), 0).astype(np.uint8) | (np.where(valid & outl, 64, 0).astype(np.uint8))
     a = _blocks(a)[rows]
     stat = np.stack([((a[..., good] & 63) > 0).mean((1, 2, 3)), (a[..., good] & 63).mean((1, 2, 3), dtype=np.float64),
-                     ((a[..., good] >> 6) & 1).mean((1, 2, 3))]).astype(np.float32)
+                     ((a[..., good] >> 6) & 1).mean((1, 2, 3)),
+                     np.sqrt((f[..., good].astype(np.float32).clip(-10, 10) ** 2).mean((1, 2, 3)))]).astype(np.float32)   # as rms.npy of nn-cache
     return tile, f, a, stat
 
 
-def apply(name, z0, runs, nproc, tag=""):
+def model_names(z0s, runs):
+    return [f"{N.ztag(z)}_{r}" for z in z0s for r in runs]
+
+
+def apply(name, z0s, runs, nproc, tag=""):
+    """All windows z0s and runs in one pass over the tiles (the preparation of a tile is the cost, not the networks)."""
     import healpy as hp
     import torch
 
@@ -125,11 +142,12 @@ def apply(name, z0, runs, nproc, tag=""):
     from ..parallel import log, my_items, rank_size
     from . import cache
     from .model import LocalNet, local_sigma
-    root, out, zt = N.root(name), sky_dir(name), N.ztag(z0)
+    root, out = N.root(name), sky_dir(name)
+    names = model_names(z0s, runs)
     rank, size = rank_size()
-    part = os.path.join(out, f"part_{zt}_{part_tag(runs, tag)}_{rank:03d}_of_{size:03d}.npz")
+    part = os.path.join(out, f"part_{part_tag(names, tag)}_{rank:03d}_of_{size:03d}.npz")
     if os.path.exists(part):
-        if [str(x) for x in np.load(part)["runs"]] != list(runs):
+        if [str(x) for x in np.load(part)["runs"]] != names:
             raise SystemExit(f"{part} holds other runs: use another --tag")
         return
     cache.use_set(name)                                      # the flag mask of the set, before the pool is made
@@ -154,8 +172,8 @@ def apply(name, z0, runs, nproc, tag=""):
     dev = torch.device(f"cuda:{int(os.environ.get('SLURM_LOCALID', 0)) % torch.cuda.device_count()}")
     torch.backends.cudnn.benchmark = True
     models = {}
-    for r in runs:
-        d = os.path.join(root, "runs", f"{zt}_{r}")
+    for r in names:
+        d = os.path.join(root, "runs", r)
         cf = json.load(open(os.path.join(d, "config.json")))
         m = LocalNet(sg["wave"], cf["kind"], tuple(int(x) for x in cf["width"].split(",")), cf["nfeat"], cf["bwidth"],
                      bool(cf["conv2d"]), bool(cf.get("outlier", 1)),       # runs older than --outlier fed the bit
@@ -165,8 +183,8 @@ def apply(name, z0, runs, nproc, tag=""):
         m.load_state_dict(torch.load(os.path.join(d, "model.pt"), map_location=dev))
         models[r] = (m.eval(), {"none": None, "fp16": torch.float16, "bf16": torch.bfloat16}[cf["amp"]], bool(cf.get("stars", 1)))
 
-    res_m = np.full((len(runs), len(tiles), 4096), np.nan, np.float32)
-    res_s = np.zeros((len(tiles), 3, 4096), np.float32)
+    res_m = np.full((len(names), len(tiles), 4096), np.nan, np.float32)
+    res_s = np.zeros((len(tiles), 4, 4096), np.float32)
     done = []
     for tile, f, a, stat in pool.imap_unordered(_prep_tile, tiles):
         b = tile * 4096 + np.arange(4096)
@@ -179,7 +197,7 @@ def apply(name, z0, runs, nproc, tag=""):
         sl = local_sigma(ft, at)[None].expand(4096, N.NCHAN)     # tile noise from all its blocks (training: its set blocks)
         i = len(done)
         with torch.no_grad():
-            for k, r in enumerate(runs):
+            for k, r in enumerate(names):
                 m, amp, stars = models[r]
                 bx = baux
                 if not stars:                                # trained with the stellar density input at zero
@@ -192,23 +210,24 @@ def apply(name, z0, runs, nproc, tag=""):
         if len(done) % 50 == 0:
             log(f"rank {rank}: {len(done)}/{len(tiles)} tiles")
     pool.close()
-    np.savez(part + ".tmp.npz", tiles=np.array(done), m=res_m, stat=res_s, runs=np.array(runs))
+    np.savez(part + ".tmp.npz", tiles=np.array(done), m=res_m[:, :len(done)], stat=res_s[:len(done)], runs=np.array(names))
     os.replace(part + ".tmp.npz", part)
     log(f"rank {rank}: {len(done)} tiles")
 
 
-def collect(name, z0, runs, tag=""):
+def collect(name, z0s, runs, tag=""):
     import healpy as hp
 
     from ..parallel import log
-    root, out, zt = N.root(name), sky_dir(name), N.ztag(z0)
+    root, out = N.root(name), sky_dir(name)
+    names = model_names(z0s, runs)
     npix = hp.nside2npix(N.NSIDE_MAP)
-    parts = sorted(glob.glob(os.path.join(out, f"part_{zt}_{part_tag(runs, tag)}_*_of_*.npz")))
+    parts = sorted(glob.glob(os.path.join(out, f"part_{part_tag(names, tag)}_*_of_*.npz")))
     sizes = {int(p[:-4].rsplit("_of_", 1)[1]) for p in parts}
     if len(sizes) != 1 or len(parts) != next(iter(sizes)):
-        raise SystemExit(f"{len(parts)} part files for {zt}, tag {part_tag(runs, tag)}, written by jobs of {sorted(sizes)} ranks: incomplete or mixed")
-    maps = {r: np.full(npix, np.nan, np.float32) for r in runs}
-    valid, nhits = np.zeros(npix, np.float32), np.zeros(npix, np.float32)
+        raise SystemExit(f"{len(parts)} part files, tag {part_tag(names, tag)}, written by jobs of {sorted(sizes)} ranks: incomplete or mixed")
+    maps = {r: np.full(npix, np.nan, np.float32) for r in names}
+    valid, nhits, rms = (np.zeros(npix, np.float32) for _ in range(3))
     nt = 0
     for p in parts:
         d = np.load(p)
@@ -216,16 +235,17 @@ def collect(name, z0, runs, tag=""):
         for k, r in enumerate([str(x) for x in d["runs"]]):
             if r in maps:
                 maps[r][b] = d["m"][k].ravel()
-        valid[b], nhits[b] = d["stat"][:, 0].ravel(), d["stat"][:, 1].ravel()
+        valid[b], nhits[b], rms[b] = d["stat"][:, 0].ravel(), d["stat"][:, 1].ravel(), d["stat"][:, 3].ravel()
         nt += len(d["tiles"])
     np.save(os.path.join(out, "valid.npy"), valid)
     np.save(os.path.join(out, "nhits.npy"), nhits)
+    np.save(os.path.join(out, "rms.npy"), rms)
     B = np.load(os.path.join(root, "blocks.npz"))
     bv = np.load(os.path.join(root, "baux.npy"))[:, 1]
     rep = {"n_tiles": nt, "n_parts": len(parts), "runs": {}}
-    for r in runs:
-        np.save(os.path.join(out, f"map_{zt}_{r}.npy"), maps[r])
-        old = np.load(os.path.join(root, "runs", f"{zt}_{r}", "map.npy"))
+    for r in names:
+        np.save(os.path.join(out, f"map_{r}.npy"), maps[r])
+        old = np.load(os.path.join(root, "runs", r, "map.npy"))
         new = maps[r][B["b"]]
         ok = np.isfinite(new) & (bv >= 0.5)
         dif = new[ok] - old[ok]
@@ -234,24 +254,26 @@ def collect(name, z0, runs, tag=""):
                               max_abs_difference=float(np.abs(dif).max()), corr=float(np.corrcoef(new[ok], old[ok])[0, 1]),
                               valid_frac_diff_max=float(np.abs(valid[B["b"]][np.isfinite(new)] - bv[np.isfinite(new)]).max()))
         log(f"{r}: {rep['runs'][r]}")
-    json.dump(rep, open(os.path.join(out, f"collect_{zt}.json"), "w"), indent=1)
+    json.dump(rep, open(os.path.join(out, f"collect_{part_tag(names, tag)}.json"), "w"), indent=1)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("stage", choices=["prep", "apply", "collect"])
     ap.add_argument("--name", default="lrg")
-    ap.add_argument("--z0", type=float, default=0.5)
+    ap.add_argument("--z0", default="0.5", help="window centres, comma separated: all are applied in one pass")
+    ap.add_argument("--union", type=int, default=0, help="prep: 1 = tiles inside the ACT DR6 or the Planck PR4 lensing mask of kappa.py")
     ap.add_argument("--runs", default="cnn,cnn_flag")
     ap.add_argument("--nproc", type=int, default=24)
     ap.add_argument("--tag", default="", help="apply, collect: name of the part files (default: made from --runs)")
     a = ap.parse_args()
+    z0s = [float(z) for z in a.z0.split(",")]
     if a.stage == "prep":
-        prep(a.name, a.nproc)
+        prep(a.name, a.nproc, bool(a.union))
     elif a.stage == "apply":
-        apply(a.name, a.z0, a.runs.split(","), a.nproc, a.tag)
+        apply(a.name, z0s, a.runs.split(","), a.nproc, a.tag)
     else:
-        collect(a.name, a.z0, a.runs.split(","), a.tag)
+        collect(a.name, z0s, a.runs.split(","), a.tag)
 
 
 if __name__ == "__main__":
