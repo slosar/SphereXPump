@@ -104,6 +104,23 @@ All spectra with their fits for the whole sky: `figures_sky/` (same file names a
 
 ![sigma8 sky](figures_sky/s8_05_sigma8.png)
 
+**Pictures of the maps** (`scripts/sky_lowres.py` on NERSC, `scripts/make_sky_maps.py` locally): every window smoothed
+to 1.5° FWHM in `figures_sky/sky_01_maps_lam0ft_s0.png` and `..._lam3ft_s0.png`; areas, exposures, stars and dust in
+`figures_sky/sky_02_areas.png`.
+
+![maps](figures_sky/sky_01_maps_lam0ft_s0.png)
+
+![areas](figures_sky/sky_02_areas.png)
+
+- **The SPHEREx deep fields at the two ecliptic poles show as rings in the maps**, strongest at z0 = 0.7 to 1.0
+  (the north pole at RA 270°, Dec +66° lies inside the DESI footprint). There the mean number of exposures is far
+  above the rest of the sky (median 10.5, 99th percentile 21; 138 deg² of the used sky are above 25, 69 deg² of
+  them inside the DESI footprint). These pixels are in all spectra above: the number of exposures is only
+  projected out linearly. They should be masked (number of exposures above the range of the bulk of the training
+  set) before the numbers are final.
+- The maps of z0 = 0.1 and 0.2 show structure on scales of tens of degrees; whether it is nearby large-scale
+  structure or a systematic is not established.
+
 **Unchanged caveat.** These are the numbers of the route the user trusts (lensing cross and map auto-spectrum).
 The open question of the normalisation against DESI (sections below) is not touched by any of this: if the
 auto-spectra hold power that does not follow matter, all values here are low by the same factor.
