@@ -423,6 +423,11 @@ areas; grid of quasar windows to z = 3.3, the window at 3.4 has too few quasars)
 
 ![response](figures/prod_11_response_high_all.png)
 
+The three new windows alone (`scripts/make_response_high_plot.py`). Top: all three areas, both maps. Bottom: the
+penalised map on each area, all divided by the height fitted on the training area:
+
+![response of the new windows](figures/prod_12_response_high_windows.png)
+
 In units of the fitted height, without → with penalty; target in brackets. The mean redshift is over the grid,
 which cuts the target of z0 = 2.5 on the high side (2.488 instead of 2.5).
 
@@ -480,6 +485,7 @@ not in git: the three new ones are in `$PROJ_DIR/SphereXPump_data/nn_prodh/runs/
     T=$(mktemp -d); python scripts/make_prod_plot.py reports/nn_prod/data/bandeval_h $T "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3"
     cp $T/prod_01_scores.png reports/nn_prod/figures/prod_09_scores_high.png; cp $T/prod_02_leak.png reports/nn_prod/figures/prod_10_leak_high.png
     python -m spherexpump.nn.response reports/nn_prod/data/xkern_h --splits train,val,test; python -m spherexpump.nn.response reports/nn_prod/data/xkern_h --splits all
+    python scripts/make_response_high_plot.py reports/nn_prod/data/xkern_h reports/nn_prod/figures
     for A in all train test; do python scripts/make_response_plot.py reports/nn_prod/data/xkern_h $T "lam0ft_s0=no penalty,lam3ft_s0=penalty λ = 3" $A; \
       cp $T/prod_06_response_corrected_$A.png reports/nn_prod/figures/prod_11_response_high_$A.png; done
 
