@@ -1,13 +1,128 @@
 # sigma_8 from the maps below z = 1: spectra, fits, and the maps against each other
 
-2026-12-01. First implementation of `docs/SIGMA8_PLAN.md`. Maps: `reports/nn_prod/report.md`. State and jobs:
+2026-12-01, extended 2026-12-02. First implementation of `docs/SIGMA8_PLAN.md`. Maps: `reports/nn_prod/report.md`. State and jobs:
 `NN_TODO.md`, `docs/NN_STATE.md`.
 
-Everything here is measured on the training and validation areas of the DESI footprint (9,086 deg²). The test
-area has not been looked at. The maps are the ten narrow windows z0 = 0.1 to 1.0 of the set `prodw`, each without
-(`lam0ft_s0`) and with (`lam3ft_s0`) the off-window penalty, as they are: 300 + 120 training steps, one seed.
+The maps are the ten narrow windows z0 = 0.1 to 1.0, each without (`lam0ft_s0`) and with (`lam3ft_s0`) the
+off-window penalty, as they are: 300 + 120 training steps, one seed. The first version (2026-12-01, from "Summary of
+the first version" on) used the training and validation areas of the DESI footprint (9,086 deg²) and the response
+measured on the training area. **On 2026-12-02 the user released the held-out area**; the next section has the
+response from the full overlap with DESI, the comparison of the areas, and the whole sky.
 
-## Summary
+## Whole sky, held-out area, response from the full overlap (2026-12-02)
+
+Decisions of the user: apply the maps to the whole sky; measure the response again on training + validation +
+held-out area together; if map × κ and the map auto-spectra agree between the training area, the held-out area
+and the whole sky, this stage is done. The error is then dominated by the response, which is accepted.
+
+**What was made** (all in the debug queues, 35 minutes in total):
+
+- *Whole-sky maps.* The networks of all ten windows, both maps, applied in one pass to the 8,813 SPHEREx tiles
+  that touch the ACT DR6 or the Planck PR4 lensing mask (jobs 62408414, 62408415; `spherexpump/nn/sky.py`,
+  `scripts/nn_sky_prep.sh`, `scripts/nn_sky.sh`). On the blocks of the training set they reproduce the maps of
+  the training to seven digits. For the spectra the sky is cut to the stellar density and the dust reddening
+  found in the training set (log10 density ≤ 4.19, E(B−V) ≤ 0.157: the 99.9th percentiles): 25,640 deg² remain,
+  14,441 deg² of them outside the DESI footprint; 8,691 deg² lie in the ACT mask (5,035 outside DESI). The list of
+  anomalous patches exists only inside the DESI footprint; outside nothing is masked.
+- *Response on every area* (job 62408416, `xkernel.py --splits train,val,test,all`).
+- *Spectra per area* (`spectra.py --area`): training (8,014 deg²), held-out (2,185 deg²), all three (11,272 deg²),
+  whole sky, sky outside DESI.
+
+**The magnification coefficient settles.** α per area: training −1.61 ± 0.14, validation −0.73 ± 0.28, held-out
+−1.52 ± 0.30. The held-out area agrees with the training area; the validation area is the odd one (χ² = 7.9 for
+2 degrees of freedom). On all areas together **α = −1.52 ± 0.12**, which is used below in place of −1.43 ± 0.36.
+
+**Do the areas agree?** All areas fitted with the same response (the one of the full overlap). Amplitude of the
+lensing cross-spectrum and of the signal in the auto-spectrum in units of the training area, mean over z0 = 0.3
+to 1.0 with the correlation between windows taken into account (maps without penalty; with penalty the same
+within 0.01):
+
+| area | map × κ | map auto-spectrum |
+|---|---|---|
+| held-out (independent of training) | 0.88 ± 0.07 | 0.99 ± 0.04 |
+| sky outside the DESI footprint (independent) | 1.04 ± 0.04 | 0.96 ± 0.03 |
+| whole sky (contains the training area) | 1.03 ± 0.04 | 0.97 ± 0.03 |
+
+![areas](figures/s8_10_areas.png)
+
+- **Auto-spectra agree** between the three independent areas within 1 to 4% (at most 1.4σ).
+- **Map × κ agrees between the training area and the sky outside DESI** (+4 ± 4%). On the held-out area it is
+  12% lower, 1.8σ; the low values are at z0 = 0.3 and 0.6 to 0.8. With the far larger independent sky outside
+  DESI on the side of the training area, this reads as a fluctuation of the smallest area and not as a sign that
+  the networks behave differently on sky they were not trained on.
+- The errors of the two ratios use the correlation of σ_8 between windows from the spectra as a stand-in for the
+  correlation of the amplitudes; they are good to perhaps 20%.
+- Per window the scatter is larger than these means suggest (figure): map × κ outside DESI is 1.1 to 1.2 at
+  z0 = 0.4 to 0.6 and 0.8 at 0.3.
+
+**σ_8 per window** (ACT and Planck outside ACT, k < 0.15 h/Mpc, broad component of the response free). Errors:
+fit, then response where given.
+
+| z0 | training | held-out | DESI footprint, all | sky outside DESI | whole sky | whole sky, penalty | S/N of C^κm on the whole sky: ACT, Planck | χ² / data, whole sky |
+|---|---|---|---|---|---|---|---|---|
+| 0.1 | 0.67 ± 0.49 | 0.45 ± 0.96 | 0.35 ± 0.38 ± 0.05 | 0.91 ± 0.31 | 0.74 ± 0.24 ± 0.10 | 0.71 ± 0.23 ± 0.10 | 2, 3 | 0 / 3 |
+| 0.2 | 0.77 ± 0.15 | 0.69 ± 0.30 | 0.83 ± 0.13 ± 0.05 | 0.69 ± 0.11 | 0.77 ± 0.08 ± 0.04 | 0.77 ± 0.08 ± 0.04 | 6, 9 | 5 / 9 |
+| 0.3 | 0.77 ± 0.09 | 0.56 ± 0.17 | 0.73 ± 0.08 ± 0.03 | 0.62 ± 0.07 | 0.69 ± 0.05 ± 0.03 | 0.68 ± 0.05 ± 0.03 | 9, 13 | 17 / 15 |
+| 0.4 | 0.62 ± 0.06 | 0.53 ± 0.11 | 0.64 ± 0.05 ± 0.03 | 0.72 ± 0.05 | 0.70 ± 0.03 ± 0.03 | 0.68 ± 0.04 ± 0.03 | 14, 19 | 23 / 21 |
+| 0.5 | 0.65 ± 0.05 | 0.58 ± 0.09 | 0.65 ± 0.04 ± 0.03 | 0.81 ± 0.04 | 0.76 ± 0.03 ± 0.04 | 0.77 ± 0.03 ± 0.04 | 17, 24 | 15 / 24 |
+| 0.6 | 0.72 ± 0.05 | 0.55 ± 0.07 | 0.72 ± 0.04 ± 0.04 | 0.83 ± 0.04 | 0.81 ± 0.03 ± 0.04 | 0.83 ± 0.03 ± 0.05 | 20, 28 | 19 / 27 |
+| 0.7 | 0.80 ± 0.04 | 0.64 ± 0.07 | 0.79 ± 0.03 ± 0.03 | 0.85 ± 0.03 | 0.83 ± 0.02 ± 0.04 | 0.85 ± 0.03 ± 0.05 | 26, 34 | 39 / 33 |
+| 0.8 | 0.79 ± 0.03 | 0.63 ± 0.06 | 0.77 ± 0.03 ± 0.03 | 0.83 ± 0.02 | 0.81 ± 0.02 ± 0.03 | 0.84 ± 0.02 ± 0.04 | 31, 39 | 62 / 36 |
+| 0.9 | 0.77 ± 0.03 | 0.71 ± 0.05 | 0.76 ± 0.02 ± 0.02 | 0.79 ± 0.02 | 0.78 ± 0.02 ± 0.02 | 0.82 ± 0.02 ± 0.04 | 35, 45 | 63 / 39 |
+| 1.0 | 0.74 ± 0.03 | 0.72 ± 0.05 | 0.73 ± 0.02 ± 0.02 | 0.76 ± 0.02 | 0.75 ± 0.01 ± 0.02 | 0.74 ± 0.02 ± 0.03 | 37, 48 | 69 / 39 |
+
+**The windows together** (z0 = 0.3 to 1.0, covariance between windows from 400 joint realisations; columns as in
+the table of the first version further down: simple weights, then least squares with its parts and χ²):
+
+| | no penalty, simple weights | no penalty, least squares | penalty, simple weights | penalty, least squares |
+|---|---|---|---|---|
+| DESI footprint, all three areas (11,272 deg²) | 0.737 ± 0.028 | 0.712 ± 0.025 (0.018, 0.017); 11.9 | 0.743 ± 0.036 | 0.720 ± 0.033 (0.022, 0.025); 11.9 |
+| the same, response zero beyond z0 + 1 | 0.748 ± 0.025 | 0.734 ± 0.023 (0.018, 0.013); 19.2 | 0.746 ± 0.030 | 0.730 ± 0.029 (0.022, 0.018); 17.0 |
+| whole sky (25,640 deg²) | 0.771 ± 0.024 | 0.753 ± 0.021 (0.014, 0.018); 8.0 | 0.775 ± 0.031 | 0.741 ± 0.029 (0.015, 0.025); 14.8 |
+| the same, response zero beyond z0 + 1 | 0.785 ± 0.019 | 0.775 ± 0.018 (0.014, 0.013); 10.1 | 0.781 ± 0.024 | 0.760 ± 0.023 (0.015, 0.017); 13.8 |
+| sky outside the DESI footprint (14,441 deg²) | 0.786 ± 0.026 | 0.755 ± 0.023 (0.017, 0.018); 10.7 | 0.790 ± 0.036 | 0.748 ± 0.033 (0.022, 0.026); 17.0 |
+
+- **Whole sky: σ_8 = 0.77 ± 0.02 (0.785 ± 0.019 with the response zero beyond z0 + 1)**, against 0.814 of the
+  fiducial cosmology. The part of the error from the spectra is 0.014, the part from the response 0.013 to 0.018:
+  the response is the limit, as expected.
+- **DESI footprint 0.74 ± 0.03, sky outside 0.79 ± 0.03**: 1.3σ apart with the full errors, about 1.7σ if the
+  response, which is common to both, is left out of the error of the difference.
+- Against the first version on the DESI footprint (0.773 ± 0.044): the response from the full overlap and the new
+  α lower the mean by 0.03 to 0.04 and its error from the response from 0.027 to 0.017.
+- **Fits on the whole sky are poor at z0 = 0.8 to 1.0**: χ² of 62 to 69 for 36 to 39 data. With lensing detected
+  at 31 to 49σ in these windows the model (one response, one amplitude, white noise, Gaussian errors) no longer
+  describes the spectra within the errors. The quoted errors of these three windows are too small by about 1.3 if
+  scaled by the square root of χ² per degree of freedom. Not yet looked into.
+- Lensing is detected on the whole sky in every window from z0 = 0.2 (6σ and 9σ) up to 37σ (ACT) and 48σ
+  (Planck) at z0 = 1.0, on the linear bands alone.
+- Budget of the response error per window on the whole sky: noise of the response measurement 0.014 to 0.030, α
+  0.008 to 0.015, scale of the LRG and BGS windows 0.002 to 0.019. The noise of the measurement now dominates,
+  not α.
+
+All spectra with their fits for the whole sky: `figures_sky/` (same file names as in `figures/`, e.g.
+`figures_sky/s8_02_auto_lam3ft_s0.png`, `s8_03_lensing_...`, `s8_04_cross_...`, `s8_05_sigma8.png`).
+
+![sigma8 sky](figures_sky/s8_05_sigma8.png)
+
+**Unchanged caveat.** These are the numbers of the route the user trusts (lensing cross and map auto-spectrum).
+The open question of the normalisation against DESI (sections below) is not touched by any of this: if the
+auto-spectra hold power that does not follow matter, all values here are low by the same factor.
+
+Files: `data/sigma8_<area>.json` and `.npz` for `train`, `test`, `all`, `all_cut`, `sky`, `sky_cut`, `skyout`;
+`data/areas.json`; `data/xkern_all/response_<area>.json`. The spectra files `spectra_prod_<area>.npz` (12 MB each)
+and the `xkernel_fit` files of all areas are not in git: `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/` and
+`.../xkern_all/` on NERSC, to be copied to `data/` and `data/xkern_all/`. Commands:
+
+    D=reports/nn_sigma8/data
+    python -m spherexpump.nn.response $D/xkern_all --splits train,val,test; python -m spherexpump.nn.response $D/xkern_all --splits all
+    for A in all sky skyout; do python -m spherexpump.nn.sigma8 $D/spectra_prod_$A.npz $D/xkern_all $D --split all --tag _$A; done
+    for A in all sky; do python -m spherexpump.nn.sigma8 $D/spectra_prod_$A.npz $D/xkern_all $D --split all --cut 1 --tag _${A}_cut; done
+    for A in train test; do python -m spherexpump.nn.sigma8 $D/spectra_prod_$A.npz $D/xkern_all $D --split all --nreal 40 --tag _$A; done
+    python scripts/compare_areas.py $D reports/nn_sigma8/figures train,test,skyout,sky,all
+    python scripts/make_sigma8_plots.py $D/spectra_prod_sky.npz $D reports/nn_sigma8/figures_sky _sky _sky_cut
+
+## Summary of the first version (training and validation areas, 2026-12-01)
+
 
 - **σ_8 per window.** From z0 = 0.3 to 1.0 the eight windows give σ_8 between 0.65 and 0.89 with total errors of
   0.04 to 0.10 each (fiducial cosmology: 0.814). The windows 0.1 and 0.2 have one and three linear bands and say

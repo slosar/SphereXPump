@@ -4,13 +4,13 @@ Updated 2026-12-01. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-02, 00:20 PST)
+## 0. Start here (state on 2026-12-02, 02:45 PST)
 
 Everything is committed and pushed (`origin` and `nersc`). A restart of the local machine loses only the background
 watcher of the jobs and whatever local fit was running (both are restarted with the lines below). History with all
 numbers: "In flight" part of `NN_TODO.md` (third round). Decisions of the user are listed there too.
 
-**Four jobs are queued on NERSC** (state 2026-12-02 00:20 PST; `scripts/nn_prod.sh`; repackaged that night, see
+**Four jobs are queued on NERSC, in the premium queue** (state 2026-12-02 02:45 PST; `scripts/nn_prod.sh`; repackaged that night, see
 below). Done already: `lam0_s0` with 600 steps for z0 = 1.5 and 2.0 (jobs 62363740, 62363742, 1 h 43 min each).
 
 | what | job | nodes, limit | set | runs it makes |
@@ -20,34 +20,25 @@ below). Done already: `lam0_s0` with 600 steps for z0 = 1.5 and 2.0 (jobs 623637
 | (a) new windows z0 = 1.5 and 2.0, `lam0ft` + `lam3ft`, 200 steps each | 62405273 | 16, 1 h 20 min | `prodh` | `<ztag>_lam0ft_s0`, `<ztag>_lam3ft_s0` |
 | (b) refinement of the ten narrow windows z0 = 0.1 to 1.0, side by side: 300 further steps for each of the two maps | 62405272 | 80, 1 h 58 min | `prod` | `<ztag>_lam0ft2_s0` (from `lam0ft_s0`, no penalty), `<ztag>_lam3ft2_s0` (from `lam3ft_s0`, penalty) |
 
-**Whole sky and held-out area (user, 2026-12-02; decisions in the "In flight" part).** Submitted 01:20 PST, all in the
-debug queues:
+**Whole sky and held-out area (user, 2026-12-02): done**, first section of `reports/nn_sigma8/report.md`, which also
+lists the commands. The held-out area is in use since then. Whole-sky maps: `$PSCRATCH/spherex_ls/nn/prod/sky/`
+(`scripts/nn_sky_prep.sh`, then `scripts/nn_sky.sh`; 15 minutes in the debug queues). Response of all areas:
+`prodw/runs/xkern_all/`. Spectra per area: `prod/runs/spectra/spectra_prod_<area>.npz`. Copies of the spectra and of
+the `xkernel_fit` files of all areas: `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/`, `.../xkern_all/` (not in git;
+copy them to `reports/nn_sigma8/data/` and `reports/nn_sigma8/data/xkern_all/` to rerun the fits). Waiting for the
+user's verdict on the comparison of the areas. To repeat with the refined maps or the new windows: the same chain
+with `RUNS=lam0ft2_s0,lam3ft2_s0` (response, spectra, sky).
 
-| job | script | what | output |
-|---|---|---|---|
-| 62408414 | `nn_sky_prep.sh` (CPU) | tiles inside the ACT or Planck lensing mask, Gaia stellar density | `$PSCRATCH/spherex_ls/nn/prod/sky/tiles.npy`, `star_map_nside128.npy` |
-| 62408415 | `nn_sky.sh` (8 GPU nodes, afterok on the prep) | the ten narrow windows, both maps, applied to all those tiles in one pass | `prod/sky/map_<ztag>_<run>.npy`, `valid.npy`, `nhits.npy`, `rms.npy` |
-| 62408416 | `nn_xkernel.sh` (3 GPU nodes; `NAME=prodw OUT=xkern_all SPLITS=train,val,test,all`) | response on every area and on all three together | `prodw/runs/xkern_all/xkernel_fit_<ztag>.npz` |
-| 62408417, 62408419, 62408420 | `nn_spectra.sh` (CPU; `NAME=prod AREA=train / test / all`) | spectra per area of the DESI footprint | `prod/runs/spectra/spectra_prod_<area>.npz` |
+**Premium queue (user, 2026-12-02: go with all premium).** The four jobs are in `gpu_premium` since 02:04 PST (the
+user enabled premium for `anze` on m4895 in Iris; it reached Slurm about an hour later). To move a pending job the
+name is `premium`, not `gpu_premium` (the second is refused with "does not match any supported policy"):
 
-Next, when 62408415 is done: `NAME=prod AREA=sky TAG=_sky NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL
-scripts/nn_spectra.sh` and the same with `skyout` (the whole sky, and the sky outside the DESI footprint). Then
-locally: copy the `xkernel_fit` files of `xkern_all` to `reports/nn_sigma8/data/xkern_all/` and the spectra files to
-`reports/nn_sigma8/data/`; `python -m spherexpump.nn.response <xkern_all> --splits train,val,test` and `--splits
-all`; the sigma_8 fits per area with the response of all areas; the comparison of training area, held-out area and
-whole sky (the user's test: if map x kappa and the auto-spectra agree, this stage is finished).
+    ssh nersc "scontrol update jobid=<id> qos=premium"          # new jobs: sbatch -q premium ...
 
-**Premium queue (user, 2026-12-02: go with all premium).** Not possible yet: the QOS `gpu_premium` is not enabled for
-user `anze` on `m4895_g` (`sbatch: Invalid qos specification`; `sacctmgr show assoc user=anze account=m4895_g
-format=qos` has no premium). The PI or a PI proxy enables it per user in Iris (iris.nersc.gov, project m4895, the
-user's row, "Premium" for the GPU allocation). Once it is on (check with the `sacctmgr` line), move the four jobs
-(the limit is five submitted premium jobs per user):
-
-    for j in 62363744 62363745 62405272 62405273; do ssh nersc "scontrol update jobid=$j qos=gpu_premium"; done
-
-Cost: premium is charged twice the regular rate (four times once the project has used 20% of its allocation on
-premium). The four jobs are about 180 node-hours at the regular rate; 724 of 2,000 GPU node-hours were left on
-2026-12-02.
+At most five submitted premium jobs per user. Cost: twice the regular rate (four times once the project has used 20%
+of its allocation on premium). The four jobs are about 180 node-hours at the regular rate; 724 of 2,000 GPU
+node-hours were left on 2026-12-02. The debug queues (`-q debug`, 30 minutes, GPU jobs of up to 8 nodes) started
+within minutes all night: use them for everything that fits.
 
 **Why repackaged.** Only two pending jobs of a user gain age priority at a time, in the order of submission among the
 jobs that are eligible (seen on 2026-12-02: 12 of 14 pending jobs had no age after 10 to 18 hours). With one job per

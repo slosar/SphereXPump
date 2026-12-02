@@ -153,6 +153,21 @@ Recovery notes: `docs/NN_STATE.md`, section 0.
   the limit to be in. Code for this: `sky.py` (all windows in one pass, tiles inside the ACT or Planck lensing mask,
   `scripts/nn_sky_prep.sh` then `scripts/nn_sky.sh`), `xkernel.py --splits ...,test,all`, `spectra.py --area train |
   val | test | all | sky | skyout`.
+- **Done 2026-12-02 (report: first section of `reports/nn_sigma8/report.md`).** Whole-sky maps of the ten windows
+  (jobs 62408414, 62408415; `$PSCRATCH/spherex_ls/nn/prod/sky/`, 7.6 GiB, not copied elsewhere: remade in 15
+  minutes), response on every area (62408416), spectra per area (62408417, 62408419, 62408420, 62411801, 62411802).
+  - alpha: training -1.61 +- 0.14, validation -0.73 +- 0.28, held-out -1.52 +- 0.30; all areas together
+    **-1.52 +- 0.12**, used from now on.
+  - The user's test, in units of the training area (z0 = 0.3 to 1.0, correlation between windows included): map x
+    kappa 0.88 +- 0.07 on the held-out area, 1.04 +- 0.04 on the sky outside DESI, 1.03 +- 0.04 on the whole sky; map
+    auto-spectrum 0.99 +- 0.04, 0.96 +- 0.03, 0.97 +- 0.03. All within 2 sigma; the held-out area is the low one in
+    map x kappa (-1.8 sigma).
+  - sigma_8 (simple weights, full covariance, no penalty): DESI footprint 0.737 +- 0.028, sky outside 0.786 +- 0.026,
+    **whole sky 0.771 +- 0.024** (0.785 +- 0.019 with the response zero beyond z0 + 1); fiducial 0.814.
+  - Open: chi2 of the whole-sky fits at z0 = 0.8 to 1.0 is 62 to 69 for 36 to 39 data; no list of anomalous patches
+    outside the DESI footprint; the verdict on the test is the user's.
+- **Premium, 2026-12-02 02:04 PST:** enabled by the user in Iris (an hour to reach Slurm); the four training jobs
+  62363744, 62363745, 62405272, 62405273 were moved with `scontrol update jobid=<id> qos=premium`.
 - **Queue, 2026-12-02 00:20 PST (user: go with all premium, repackaging the refinement jobs).** `lam0_s0` (600 steps)
   of z0 = 1.5 and 2.0 finished after 15.5 hours of waiting (62363740, 62363742). Of the fourteen other jobs twelve had
   gained no age: only two pending jobs of a user age at a time. Premium is not enabled for the user on `m4895_g`
