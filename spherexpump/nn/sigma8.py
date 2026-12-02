@@ -293,7 +293,7 @@ class Spectra:
 def run(a):
     th = Theory()
     SP = Spectra(a.spectra, th, a.kmax, a.nprior)
-    RS = Response(a.response, th)
+    RS = Response(a.response, th, a.split)
     S = SP.S
     rng = np.random.default_rng(a.seed)
     keys = [(r, z) for r in SP.runs for z in SP.z0 if (r, z) in RS.maps]
@@ -369,7 +369,7 @@ def run(a):
         cross[run] = dict(amp=amp, err=err, pred=pred_all, ampn=ampn, predn=predn_all, over=over)
     # ---- output
     sdraw = {}
-    res = dict(sigma8_fid=th.sigma8, kmax=a.kmax, cut=a.cut, nprior=a.nprior, nreal=a.nreal, alpha=RS.alpha, alpha_err=RS.alpha_err, f_central=F_CENTRAL,
+    res = dict(sigma8_fid=th.sigma8, response_area=a.split, kmax=a.kmax, cut=a.cut, nprior=a.nprior, nreal=a.nreal, alpha=RS.alpha, alpha_err=RS.alpha_err, f_central=F_CENTRAL,
                f_range=F_RANGE, spectra=a.spectra, maps={})
     arr = dict(z=th.z, leff=SP.leff, z0=np.array(SP.z0), runs=np.array(SP.runs), wcmb=th.wcmb)
     for key in keys:
@@ -482,6 +482,8 @@ def main():
     ap.add_argument("--nprior", type=int, default=1, help="1: the white noise N lies between zero and the measured auto-spectrum at l > 900 "
                     "(a Gaussian prior with the mean and rms of that uniform range); 0: N free")
     ap.add_argument("--zmin-comb", type=float, default=0.3, help="windows from this z0 enter the weighted mean")
+    ap.add_argument("--split", default="train", help="area on which the response was measured (xkernel_fit files and response_<split>.json): "
+                    "train, or all = training + validation + held-out")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="")
     run(ap.parse_args())
