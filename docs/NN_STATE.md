@@ -38,10 +38,22 @@ the maps with the templates have jackknife error bars (40 regions, from the NSID
 `reports/nn_sigma8/data/template_corr_jk.npz`); the figure of sigma_8 per window has the range 0.4 to 1.0; the
 Omega_m, sigma_8 figure shows the auto-spectrum normalisation only. The DESI normalisation is now in no figure,
 only in the text of sections 5 and 5.1 ("not shown").
+Fifth pass (2026-12-03, pushed to Overleaf as c0fc715; 25 pages, 14 figures). Decision of the user: "Remove
+section 5.1, I don't believe we actually have a problem." Section 5.1 (two normalisations in conflict, excess in
+the target auto-spectrum, sigma_8 from the targets alone) is out of the paper. The figure of the maps against
+their targets is now at the end of section 4 with the user's argument: each of the three spectra (map auto, target
+auto, cross) has a white part of its own, independent of the other two; with these removed the cross-spectrum
+must equal the geometric mean of the autos on linear scales (linear bias), and may differ beyond. `fig_rho.py`
+now removes from each spectrum its lowest band power at l > 900: the ratio over k < 0.15 h/Mpc is 0.98 to 1.01 for
+z0 = 0.2 to 1.0 (0.76 to 0.97 with nothing removed; 1.06 to 1.48 at l = 600). The joint Omega_m, sigma_8 fit and
+its figure moved into section 5; the paragraph on sigma_8 per window says that the two normalisations differ by
+0.06 to 0.15 with one sign, 0.7 to 1.6 kernel errors (2.7 at z0 = 1.0), and agree for f = 1. Introduction and
+conclusions no longer speak of a normalisation problem; sigma_8 = 0.78 (+0.04, -0.03) is given as consistent with
+the fiducial value and as a demonstration. The numbers on the target auto-spectrum stay on record below and in
+the report; they are not in the paper.
 Open with the user: three `[Agent check: ...]` flags in the text (name and reference of the cube product, the
-statement on DESI weights against lensing, acknowledgments); whether the paragraphs of section 5.1 on the target
-auto-spectrum and the numbers of the DESI normalisation stay in the text now that neither is drawn; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
-sigma_8 figure.
+statement on DESI weights against lensing, acknowledgments; the second was inside section 5.1 and went with it,
+so two remain).
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.
 
@@ -55,7 +67,11 @@ sigma_8 fit with the measurement covariance; the three broad windows against len
   chi2 262 / 216; DESI normalisation 0.841 (0.791 to 0.892), 0.331 +- 0.018, chi2 168 / 154. With the measurement
   covariance alone 0.762 and 0.899. `reports/nn_sigma8/data/s8om/`.
 - *Maps against their own targets* (`spectra.py --target 1`, `spectra_prod_all_tgt.npz`, `scripts/paper/fig_rho.py`):
-  cross-spectrum = geometric mean of the autos to a few % (ratio 1.00 to 1.07 for z0 = 0.3 to 1.0). **The target
+  cross-spectrum = geometric mean of the autos to a few % (ratio 1.00 to 1.07 for z0 = 0.3 to 1.0 with the fitted
+  white term of the map, the Poisson noise of the target and nothing removed from the cross; 0.98 to 1.01 with
+  the high-l level removed from each of the three, the version of the paper since the fifth pass). What follows
+  on the target auto-spectrum is not in the paper (the user does not regard it as a problem: its white part is
+  not known). **The target
   auto-spectrum is 1.19, 1.33, 1.35, 1.25, 1.22, 1.14, 1.06, 1.01 times the unit-bias prediction** (z0 = 0.3 to
   1.0; 1.4 to 1.7 in the lowest band), while target x lensing agrees with unit bias (0.97 to 1.05 for z0 >= 0.4).
   The targets alone give sigma_8 = 0.71 to 0.81 by the auto-spectrum route: the low sigma_8 is in the DESI targets

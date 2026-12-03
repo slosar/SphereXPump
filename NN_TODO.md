@@ -99,6 +99,10 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Paper, fifth pass, 2026-12-03:** section 5.1 removed at the user's decision ("I don't believe we actually have a
+problem"); the maps against their targets at the end of section 4 with a white part removed from each of the
+three spectra (`fig_rho.py`); joint fit into section 5; pushed to Overleaf (c0fc715). No jobs.
+
 **Paper, fourth pass, 2026-12-03:** one figure of the maps (templates projected out), jackknife errors on the
 map-template correlations, range of the sigma_8 figure, one contour in the Omega_m, sigma_8 figure; pushed to
 Overleaf (3728f89). No jobs.

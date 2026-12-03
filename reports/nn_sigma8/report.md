@@ -732,3 +732,37 @@ thirteen bands with 30 <= l < 310, penalised maps (scatter of this mean for unco
 - Over all bands to l = 1535 the mean coefficient of `valid` at z0 = 0.1 is 0.21 (0.07 at l < 310): the
   correlation that fixes the projection coefficient is on small scales, which is why the projection adds
   large-scale structure to that map.
+
+### Fifth pass: the maps against their targets with a white part removed from each spectrum (2026-12-03)
+
+Argument of the user: the auto-spectrum of the map, the auto-spectrum of the target and their cross-spectrum each
+have a white part, and the three are independent (noise and shot noise of the map's sources; shot noise of the
+galaxies; sources common to both). With these removed the cross-spectrum must equal the geometric mean of the
+autos on linear scales, where the bias is linear; beyond, map and galaxies trace structure differently.
+`scripts/paper/fig_rho.py` now takes each white part from its own spectrum (lowest band power at l > 900).
+Penalised maps, DESI overlap, weighted means over the bands with k < 0.15 h/Mpc:
+
+| z0 | bands, to l | cross / (O x geometric mean), white parts removed | nothing removed | earlier choice (N of the map fitted, Poisson for the target, cross as measured) | ratio at l = 600 | white of the cross / geometric mean of the white of the autos | plateau of the target / Poisson |
+|---|---|---|---|---|---|---|---|
+| 0.1 | 1, 38 | 0.998 +- 0.013 | 0.980 | 0.999 | 1.30 | 0.45 | 1.41 |
+| 0.2 | 3, 70 | 0.983 +- 0.002 | 0.971 | 0.996 | 1.06 | 0.71 | 1.36 |
+| 0.3 | 5, 102 | 0.981 +- 0.001 | 0.958 | 1.000 | 1.18 | 0.67 | 1.29 |
+| 0.4 | 7, 147 | 0.996 +- 0.001 | 0.932 | 1.026 | 1.25 | 0.63 | 1.42 |
+| 0.5 | 8, 172 | 1.005 +- 0.001 | 0.922 | 1.033 | 1.24 | 0.60 | 1.37 |
+| 0.6 | 9, 197 | 1.005 +- 0.001 | 0.908 | 1.055 | 1.21 | 0.57 | 1.20 |
+| 0.7 | 11, 247 | 1.008 +- 0.001 | 0.894 | 1.074 | 1.32 | 0.55 | 1.19 |
+| 0.8 | 12, 272 | 1.003 +- 0.002 | 0.881 | 1.062 | 1.40 | 0.49 | 1.19 |
+| 0.9 | 13, 297 | 1.010 +- 0.002 | 0.855 | 1.047 | 1.42 | 0.37 | 1.12 |
+| 1.0 | 13, 297 | 1.003 +- 0.004 | 0.756 | 1.022 | 1.48 | 0.22 | 1.05 |
+
+- With a white part removed from all three the ratio is 0.98 to 1.01 on linear scales and stays within a few per
+  cent of one to l of 300 to 400; it then rises above one. A ratio above one is not decorrelation: the cross-
+  spectrum at l > 900 still falls by 10 to 30% across the bands, so its lowest band power under-subtracts at
+  l of 500.
+- The white part is 2 to 12% of each spectrum in the first band and up to 50% (map), 61% (target) and 26%
+  (cross) in the last linear band, so the result depends on the levels at the few per cent level (column of the
+  earlier choice).
+- The errors are those of the Gaussian covariance of the three spectra; the white levels are taken as exact.
+- In the paper this replaces section 5.1 (removed by the user: no problem is seen in the normalisation). The
+  figure sits at the end of section 4. The statements of the removed section on the target auto-spectrum (table
+  of the second pass above) are a record here and are not in the paper.
