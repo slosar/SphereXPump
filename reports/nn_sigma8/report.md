@@ -713,6 +713,16 @@ thirteen bands with 30 <= l < 310, penalised maps (scatter of this mean for unco
 | 2.0 | +0.049 | +0.010 | +0.029 | +0.038 | +0.017 | +0.010 | 0.5% |
 | 2.5 | -0.016 | +0.182 | -0.052 | +0.055 | +0.031 | -0.009 | 0.6% |
 
+- Errors (fourth pass): delete-one jackknife over 40 regions of equal area (411 to 901 deg2, k-means of the pixel
+  directions) of the same mean coefficient computed from the NSIDE 256 maps and templates (`clean_256_*.npz`,
+  healpy pseudo-spectra, map and templates centred again in every jackknife mask); kept in
+  `data/template_corr_jk.npz`. The NSIDE 256 coefficients agree with the stored ones to 0.005 rms (largest
+  difference 0.02). Errors: 0.005 to 0.037, median 0.008; `nhits`, `stars`, `ebv` 0.005 to 0.011, `rms` 0.008
+  to 0.037 (largest at z0 = 2.5), `valid` 0.006 to 0.030, `zodi` 0.006 to 0.020. So the scatter is close to the
+  Gaussian 0.006 for the smooth-spectrum templates and several times larger for `rms` and `valid`.
+- Significant (mean / error): `rms` 11, 16, 12, 10, 6, 6 at z0 = 0.2 to 0.7, 5 at 0.9 and at 2.5; `valid` 3.4 at
+  0.1 and 3.5 to 5.4 at 0.3 to 0.7; `nhits` -5.4 at 1.0 and +5.5 at 2.0; `stars` -4.7 at 0.4, -4.3 at 0.6, +5.8
+  at 2.5 and +3.8 at 2.0; `ebv` +4.8 at 0.7. `zodi` is within 1.5 errors of zero everywhere.
 - The noise level of the block (`rms`) is the template the maps follow most: 0.08 to 0.16 at z0 = 0.2 to 0.7 and
   0.18 at z0 = 2.5. `valid` is next (0.07 at 0.1; -0.04 to -0.06 at 0.2 to 0.7 and at 2.5). Everything else is
   below 0.06; `zodi` is compatible with zero.

@@ -40,7 +40,7 @@ def main():
     etd = np.hypot(efd, [y["sigma8_desi_err_nz"] for y in x])
     ax.errorbar(zz, v, et, fmt="none", ecolor=C.BLUE, elinewidth=0.6)
     ax.errorbar(zz, v, ef, fmt="o", ms=3.2, color=C.BLUE, elinewidth=1.6, lw=0, mew=0.8)
-    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.2, 1.25), xlim=(0.04, 1.06))
+    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.4, 1.0), xlim=(0.04, 1.06))
     C.save(fig, "sigma8.pdf")
     print("auto:", [f"{a:.3f}±{b:.3f}" for a, b in zip(v, et)], "| desi:", [f"{a:.3f}±{b:.3f}" for a, b in zip(vd, etd)])
     print(f"mean auto {j['sigma8_diag_weights']:.3f} ± {j['err_diag_weights']:.3f}; S/N of the lensing cross-spectrum per window: "

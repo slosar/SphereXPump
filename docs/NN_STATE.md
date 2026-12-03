@@ -30,10 +30,17 @@ made stays as it was; the maps with the templates projected out are now a figure
 (figure 7), followed by a new figure of the correlation of every map with every template (figure 8,
 `scripts/paper/fig_templates.py`, from `template_corr` of the whole-sky spectra files: coefficient averaged over
 the bands with 30 <= l < 310); the auto-spectrum of the target (orange points and band) is out of the figure of the
-maps against their targets, the numbers stay in the text of section 5.1. The paper has 15 figures.
+maps against their targets, the numbers stay in the text of section 5.1.
+Fourth pass (2026-12-03, pushed to Overleaf as 3728f89; 14 figures): the maps are shown with the templates
+projected out only (`figures/maps_deproj.pdf`, label `fig:maps`; the figure of the maps as made is out, the text
+says what the projection changes; `maps.pdf` is still written by `fig_maps.py` and not used); the correlations of
+the maps with the templates have jackknife error bars (40 regions, from the NSIDE 256 maps; cache
+`reports/nn_sigma8/data/template_corr_jk.npz`); the figure of sigma_8 per window has the range 0.4 to 1.0; the
+Omega_m, sigma_8 figure shows the auto-spectrum normalisation only. The DESI normalisation is now in no figure,
+only in the text of sections 5 and 5.1 ("not shown").
 Open with the user: three `[Agent check: ...]` flags in the text (name and reference of the cube product, the
 statement on DESI weights against lensing, acknowledgments); whether the paragraphs of section 5.1 on the target
-auto-spectrum stay now that it is not drawn; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
+auto-spectrum and the numbers of the DESI normalisation stay in the text now that neither is drawn; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
 sigma_8 figure.
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.

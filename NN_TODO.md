@@ -99,6 +99,10 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Paper, fourth pass, 2026-12-03:** one figure of the maps (templates projected out), jackknife errors on the
+map-template correlations, range of the sigma_8 figure, one contour in the Omega_m, sigma_8 figure; pushed to
+Overleaf (3728f89). No jobs.
+
 **Paper, third pass, 2026-12-03:** two figures added (maps with the templates projected out; correlation of the
 maps with the templates, `scripts/paper/fig_templates.py`), target auto-spectrum out of the figure of the maps
 against their targets; pushed to Overleaf (a157ed1). No jobs.
