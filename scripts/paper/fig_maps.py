@@ -11,8 +11,7 @@ maps.pdf    the thirteen penalised maps, smoothed with a Gaussian of 1.5 degrees
 maps_deproj.pdf   the same with the six systematics templates of the spectra projected out of every map before the
             smoothing (clean_256_prod.npz and clean_256_prodh.npz: spherexpump/nn/spectra.py --area sky
             --clean-maps 256, the least squares of NaMaster on the whole sky used, at NSIDE 1024). Written when the
-            two files are there; maps_raw_check.pdf is then the same file's maps without the projection, and the
-            rms of the smoothed map before and after is printed.
+            two files are there; the rms of the smoothed map before and after the projection is then printed.
 Equatorial coordinates, RA = 180 deg at the centre, RA increasing to the left. The images inside the PDF are raster."""
 import os
 
@@ -80,12 +79,13 @@ def main():
     if all(os.path.exists(f) for f in fc):
         K = [np.load(f) for f in fc]
         get = lambda kind: (lambda z: (K[z > 1.0][f"{kind}_z{int(round(1000 * z)):04d}_{run}"], ring(K[z > 1.0]["cover"].astype(np.float64))))
-        s0, s1 = panels(get("raw"), "maps_raw_check.pdf", div), panels(get("clean"), "maps_deproj.pdf", div)
+        s0, s1 = panels(get("raw"), None, div), panels(get("clean"), "maps_deproj.pdf", div)
         print("rms of the smoothed map with the templates projected out / without:", {z: round(b / a, 3) for z, a, b in zip(C.NARROW + C.BROAD, s0, s1)})
 
 
 def panels(get, name, div):
-    """One panel per window: get(z0) -> (map, NESTED, NaN where there is none; weight of every pixel, RING)."""
+    """One panel per window: get(z0) -> (map, NESTED, NaN where there is none; weight of every pixel, RING).
+    Returns the rms of every smoothed map; no file is written when name is None."""
     zs = C.NARROW + C.BROAD
     ncol, nrow = 3, 5
     fig = plt.figure(figsize=(C.WIDTH, 5.85))
@@ -110,7 +110,10 @@ def panels(get, name, div):
     cb.set_label("smoothed map / its rms", fontsize=7)
     cb.ax.tick_params(labelsize=6.5)
     cb.outline.set_linewidth(0.4)
-    C.save(fig, name)
+    if name:
+        C.save(fig, name)
+    else:
+        plt.close(fig)
     return rms
 
 

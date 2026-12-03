@@ -25,9 +25,15 @@ from `spectra.py --area sky --clean-maps 256`, files `reports/nn_sigma8/data/cle
 `.../nn_prodh/spectra/`). Result: the gradients of the maps above z = 1 change but do not go away (table in the
 last section of `reports/nn_sigma8/report.md`). The user fixed the transform-library flag (footnote to github.com/slosar/almond) and
 edited abstract, captions and the paragraph on the maps on Overleaf.
+Third pass (2026-12-03, user: "you misunderstood me"; pushed to Overleaf as a157ed1): the figure of the maps as
+made stays as it was; the maps with the templates projected out are now a figure of their own right after it
+(figure 7), followed by a new figure of the correlation of every map with every template (figure 8,
+`scripts/paper/fig_templates.py`, from `template_corr` of the whole-sky spectra files: coefficient averaged over
+the bands with 30 <= l < 310); the auto-spectrum of the target (orange points and band) is out of the figure of the
+maps against their targets, the numbers stay in the text of section 5.1. The paper has 15 figures.
 Open with the user: three `[Agent check: ...]` flags in the text (name and reference of the cube product, the
-statement on DESI weights against lensing, acknowledgments); whether the template-cleaned maps replace the figure
-of the maps; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
+statement on DESI weights against lensing, acknowledgments); whether the paragraphs of section 5.1 on the target
+auto-spectrum stay now that it is not drawn; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
 sigma_8 figure.
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.

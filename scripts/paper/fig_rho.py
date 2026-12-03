@@ -12,11 +12,12 @@ overlap factor O of the two redshift kernels (line: white part of the map as fit
 cross-spectrum; band: white part between zero and the plateau of the auto-spectrum at l > 900). O = int r W w /
 sqrt(int r^2 w int W^2 w), with r the fitted kernel of the map, W the window of the target and w the matter power
 per unit redshift; it is 1 for identical kernels.
-Bottom row: the ratio of the two (filled), and the auto-spectrum of the target in units of the prediction for a
-tracer of unit bias with the window W in the fiducial cosmology (open: the Poisson shot noise of the target,
-`nvar` of target_multi.py, subtracted; band: down to the points with the whole plateau of the raw target
-auto-spectrum at l > 900 subtracted instead, the largest white part the target can have).
-Writes rho.pdf and prints, per window, the weighted means over the bands with k < 0.15 h/Mpc, and sigma_8 from the
+Bottom row: the ratio of the two.
+Writes rho.pdf and prints, per window, the weighted means over the bands with k < 0.15 h/Mpc. Printed and not drawn
+(the white part of the target auto-spectrum is not known, decision of 2026-12-03): the auto-spectrum of the target
+in units of the prediction for a tracer of unit bias with the window W in the fiducial cosmology, with the Poisson
+shot noise of the target (`nvar` of target_multi.py) subtracted and with the whole plateau of the raw target
+auto-spectrum at l > 900 subtracted instead (the largest white part the target can have), and sigma_8 from the
 target alone (its lensing cross-spectrum and its auto-spectrum)."""
 import json
 import os
@@ -97,20 +98,15 @@ def main():
         ax.axhline(1, color=C.INK2, lw=0.6)
         ax.fill_between(leff[sh], x["rho0"][sh], x["rho1"][sh], color=C.BLUE, alpha=0.2, lw=0)
         ax.errorbar(leff[sh], x["rho"][sh], x["erho"][sh], fmt="o", ms=2, color=C.INK, elinewidth=0.5, lw=0, zorder=4)
-        ax.fill_between(leff[sh] * 1.04, x["bt2p"][sh], x["bt2"][sh], color=C.ORANGE, alpha=0.2, lw=0)
-        ax.errorbar(leff[sh] * 1.04, x["bt2"][sh], x["ebt2"][sh], fmt="s", ms=2, color=C.ORANGE, mfc="white", mew=0.6, elinewidth=0.5, lw=0, zorder=3)
-        ax.set(ylim=(0.75, 1.85), xlabel=r"multipole $\ell$")
+        ax.set(ylim=(0.7, 1.5), xlabel=r"multipole $\ell$")
         ax.set_xticks([50, 100, 200, 400])
         ax.set_xticklabels(["50", "100", "200", "400"])
         ax.minorticks_off()
     axs[0, 0].set_ylabel(r"$\ell\,C_\ell$ (scaled)", labelpad=8)
-    axs[1, 0].set_ylabel("ratio")
+    axs[1, 0].set_ylabel("points / line")
     h = [plt.Line2D([], [], color=C.INK, marker="o", ms=2.5, lw=0, label=r"map $\times$ target"),
          plt.Line2D([], [], color=C.BLUE, lw=0.9, label=r"$\mathcal{O}\,[(C^{mm}-N)\,C^{tt}]^{1/2}$")]
     axs[0, 0].legend(handles=h, loc="lower left", fontsize=6.3, handlelength=1.5)
-    h = [plt.Line2D([], [], color=C.INK, marker="o", ms=2.5, lw=0, label="points / line above"),
-         plt.Line2D([], [], color=C.ORANGE, marker="s", ms=2.5, mfc="white", lw=0, label=r"$C^{tt}$ / prediction")]
-    axs[1, 2].legend(handles=h, loc="upper right", fontsize=6.3, handlelength=1.2)
     C.save(fig, "rho.pdf")
     print("z0 | overlap O (first band) | N fitted / plateau | cross / geometric mean, k < 0.15: N fitted, N = 0, N = plateau | target auto / unit-bias prediction"
           + (" | sigma_8 from the target alone, lensing amplitude" if "s8_target" in res[z0s[0]] else "")

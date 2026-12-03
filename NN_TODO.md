@@ -99,6 +99,10 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Paper, third pass, 2026-12-03:** two figures added (maps with the templates projected out; correlation of the
+maps with the templates, `scripts/paper/fig_templates.py`), target auto-spectrum out of the figure of the maps
+against their targets; pushed to Overleaf (a157ed1). No jobs.
+
 **Paper, second pass, 2026-12-03:** figure changes asked by the user after reading the draft (jobs 62495448 and
 62495457, `spectra.py --clean-maps 256` for `prod` and `prodh`, finished). Details: section 0 of
 `docs/NN_STATE.md` and the last section of `reports/nn_sigma8/report.md`.

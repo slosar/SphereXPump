@@ -641,7 +641,8 @@ part that is not known, so can C_tt / prediction be plotted at all?). `cl_tt` is
 Poisson shot noise of the galaxies, `nvar` = sum of (w u)^2 / R2bar^2 of `target_multi.py`. That is not the whole
 white part: the Poisson level is 0.70 to 0.96 of the plateau of the raw target auto-spectrum at l > 900 (the rest
 is non-linear clustering or noise above Poisson). Upper bound on what a white term can do: subtract the whole
-plateau (`scripts/paper/fig_rho.py`, orange band in the figure). Weighted means over the bands with k < 0.15 h/Mpc:
+plateau (`scripts/paper/fig_rho.py`; printed, and no longer drawn: the user had the target auto-spectrum taken out
+of the figure on the third pass). Weighted means over the bands with k < 0.15 h/Mpc:
 
 | z0 | Poisson / plateau | Poisson / signal, first and last band | C_tt / prediction, Poisson subtracted | the same, plateau subtracted | sigma_8 from the target alone: Poisson, plateau |
 |---|---|---|---|---|---|
@@ -686,4 +687,38 @@ the northern cap are gone, at z0 = 1.0 and 1.5 the low rim at the top of the nor
 nothing changes; structure on tens of degrees remains in all three broad windows (the north against the south at
 z0 = 1.5 and 2.0). At z0 = 0.1 and 1.5 the projection adds variance on these scales: the coefficients are fixed by
 the pixel-level correlation at NSIDE 1024 (6% of the pixel variance at z0 = 0.1) and the templates carry more
-large-scale structure than the map. The figure in the paper stays the one without projection.
+large-scale structure than the map. In the paper the maps as made and the maps with the templates projected out
+are two figures, one after the other (third pass; rms of the smoothed map after / before the projection: 1.22 at
+z0 = 0.1, 1.08 at 1.5, 0.97 at 2.5, 0.98 to 1.01 elsewhere).
+
+**Correlation of the maps with the templates, whole sky, all thirteen windows** (third pass, request of the user:
+one average coefficient per window and template; `scripts/paper/fig_templates.py`, figure
+`Paper/figures/templates.pdf`). From `template_corr` of `spectra_prod_sky.npz` and `spectra_prodh_sky.npz`:
+C^{mT} / sqrt(C^{mm} C^{TT}) per band, pseudo-spectra on the mask of the whole sky used, map as made. Mean over the
+thirteen bands with 30 <= l < 310, penalised maps (scatter of this mean for uncorrelated Gaussian fields: 0.006):
+
+| z0 | nhits | rms | valid | stars | ebv | zodi | pixel variance taken out |
+|---|---|---|---|---|---|---|---|
+| 0.1 | -0.001 | -0.023 | +0.074 | +0.005 | +0.011 | +0.006 | 6.3% |
+| 0.2 | +0.006 | +0.154 | -0.044 | +0.013 | +0.025 | +0.001 | 1.3% |
+| 0.3 | +0.001 | +0.159 | -0.036 | +0.002 | +0.010 | -0.001 | 2.0% |
+| 0.4 | -0.009 | +0.103 | -0.044 | -0.031 | -0.002 | +0.010 | 1.7% |
+| 0.5 | -0.004 | +0.092 | -0.046 | -0.015 | +0.014 | +0.007 | 0.4% |
+| 0.6 | -0.018 | +0.080 | -0.057 | -0.028 | +0.018 | +0.013 | 0.4% |
+| 0.7 | -0.012 | +0.081 | -0.052 | -0.002 | +0.026 | +0.007 | 0.3% |
+| 0.8 | -0.002 | +0.031 | -0.003 | +0.011 | +0.015 | +0.002 | 0.05% |
+| 0.9 | -0.003 | +0.061 | -0.012 | +0.006 | +0.001 | -0.002 | 0.08% |
+| 1.0 | -0.041 | -0.000 | -0.009 | -0.024 | -0.018 | +0.005 | 0.1% |
+| 1.5 | +0.014 | -0.017 | +0.046 | +0.011 | +0.009 | +0.008 | 1.0% |
+| 2.0 | +0.049 | +0.010 | +0.029 | +0.038 | +0.017 | +0.010 | 0.5% |
+| 2.5 | -0.016 | +0.182 | -0.052 | +0.055 | +0.031 | -0.009 | 0.6% |
+
+- The noise level of the block (`rms`) is the template the maps follow most: 0.08 to 0.16 at z0 = 0.2 to 0.7 and
+  0.18 at z0 = 2.5. `valid` is next (0.07 at 0.1; -0.04 to -0.06 at 0.2 to 0.7 and at 2.5). Everything else is
+  below 0.06; `zodi` is compatible with zero.
+- A mean over bands hides structure in l. Largest single band: `nhits` at z0 = 1.0, -0.22 at l = 110 to 134 (-0.16
+  in the band below, -0.09 and -0.10 in the same two bands at z0 = 0.9; the mean over the thirteen bands is
+  -0.04). `stars` at z0 = 2.5: +0.18 in the lowest band, l = 30 to 45.
+- Over all bands to l = 1535 the mean coefficient of `valid` at z0 = 0.1 is 0.21 (0.07 at l < 310): the
+  correlation that fixes the projection coefficient is on small scales, which is why the projection adds
+  large-scale structure to that map.
