@@ -14,7 +14,9 @@ user: "In flight" part of `NN_TODO.md`.
 clone of the Overleaf project; `Paper` in the repository root is a soft link to it, not in git). The plan was
 reviewed, agreed by the user and then implemented: all sections are written, 13 figures, bibliography by adstex
 (`main.bib`, keys are arXiv numbers), pushed to Overleaf as commit e0a79a2. Figures: `scripts/paper/fig_*.py`
-(each writes into `Paper/figures/`; `scripts/make_arch_plot.py Paper/figures paper` for the network diagram).
+(each writes into `Paper/figures/`; `scripts/make_arch_plot.py Paper/figures portrait` for the network diagram of
+the paper, `network_portrait.pdf`, upright on the page; with `paper` in place of `portrait` the landscape
+`network.pdf`, kept for presentations).
 Second pass after the user's reading (2026-12-03, later the same day): both figures of the spectra between maps
 stay; the figure of sigma_8 per window shows the auto-spectrum normalisation only; the lensing figure has a guide
 line through the three broad windows (measured kernel, free amplitude; no fit of sigma_8); the figure of the maps
