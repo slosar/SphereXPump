@@ -46,6 +46,9 @@ above 0.5), and the Gaussian covariance blocks `tcov_<a>_<b>` between the three 
 Also the cross-spectra of the targets with the lensing maps, `cl_kt_<c>`, with `cov_kt_<c>` (the covariance uses the
 shot noise of the whole footprint).
 
+`--clean-maps <nside>`: no spectra; writes the maps with the templates projected out on the mask `all`, averaged to
+NSIDE <nside>, as clean_<name><tag>_<nside>.npz (pictures: scripts/paper/fig_maps.py).
+
 Output <directory>/spectra_<name>.npz; the fits are made locally (spherexpump/nn/sigma8.py)."""
 import argparse
 import json
@@ -118,6 +121,43 @@ def gcov(nmt, cw, c11, c12, c21, c22, wa, wb):
     """Gaussian covariance of the spectrum of fields (a1, a2) with that of (b1, b2): c11 = C(a1, b1), c12 = C(a1, b2),
     c21 = C(a2, b1), c22 = C(a2, b2), all coupled-level spectra on every multipole."""
     return nmt.gaussian_covariance(cw, 0, 0, 0, 0, [c11], [c12], [c21], [c22], wa, wb=wb)
+
+
+def clean_maps(a, hp, G, M, T, tnames, maps, z0s, runs):
+    """`--clean-maps <nside>`: every map with the templates projected out as NaMaster does it on the mask `all` (least
+    squares with the square of the mask as weight, at NSIDE 1024), then averaged to NSIDE <nside> with the mask as
+    weight. Writes clean_<set><tag>_<nside>.npz (NESTED): `cover`, `raw_<window>_<run>` and `clean_<window>_<run>`
+    (mean taken out, NaN outside the mask), the normalised templates `tmpl_<name>` and the coefficients `alphas`
+    [run, window, template]."""
+    on = M > 0
+    low = lambda x: hp.ud_grade(np.where(on, x, 0.0) * M, a.clean_maps, order_in="RING", order_out="NESTED")
+    cover = low(np.ones_like(M))
+    down = lambda x: np.where(cover > 0, low(x) / np.maximum(cover, 1e-6), np.nan).astype(np.float32)
+    Tc = []
+    for t in tnames:
+        x = np.where(on, T[t] - wmean(T[t], M), 0.0)
+        Tc.append(x / np.sqrt(wmean(x ** 2, M)))
+    w2 = M ** 2
+    A = np.array([[(w2 * ti * tj).sum() for tj in Tc] for ti in Tc])
+    out = dict(nside=a.clean_maps, cover=cover.astype(np.float32), templates=np.array(tnames), z0=np.array(z0s), runs=np.array(runs),
+               template_cov=A / w2.sum())
+    for t, x in zip(tnames, Tc):
+        out[f"tmpl_{t}"] = down(x)
+    alphas, varfrac = np.zeros((len(runs), len(z0s), len(tnames))), np.zeros((len(runs), len(z0s)))
+    for ir, r in enumerate(runs):
+        for iz, z in enumerate(z0s):
+            x = G(maps[r, z])
+            x = np.where(on, x - wmean(x, M), 0.0)
+            al = np.linalg.solve(A, np.array([(w2 * t * x).sum() for t in Tc]))
+            clean = x - sum(c * t for c, t in zip(al, Tc))
+            alphas[ir, iz], varfrac[ir, iz] = al, 1.0 - wmean(clean ** 2, w2) / wmean(x ** 2, w2)
+            out[f"raw_{N.ztag(z)}_{r}"], out[f"clean_{N.ztag(z)}_{r}"] = down(x), down(clean)
+            say(f"{r} z0 = {z}: coefficients {al.round(5).tolist()}, fraction of the variance taken out {varfrac[ir, iz]:.4f}")
+    out.update(alphas=alphas, varfrac=varfrac)
+    os.makedirs(a.out, exist_ok=True)
+    f = os.path.join(a.out, f"clean_{a.name}{a.tag}_{a.clean_maps}.npz")
+    np.savez(f, **out)
+    say(f"wrote {f}")
 
 
 def run(a):
@@ -197,6 +237,9 @@ def run(a):
     T = {t: G(tb[t]) for t in tnames}
     gb = hp.Rotator(coord=["C", "G"])(ra[ok][::997], dec[ok][::997], lonlat=True)[1]
     say(f"check of the dust map: correlation of E(B-V) with 1 / sin|b| {np.corrcoef(tb['ebv'][ok][::997], 1 / np.abs(np.sin(np.radians(gb))))[0, 1]:.3f}")
+
+    if a.clean_maps:                                                         # pictures only: no spectra
+        return clean_maps(a, hp, G, M, T, tnames, maps, z0s, runs)
 
     # ---- masks
     masks = {"all": M}
@@ -499,6 +542,8 @@ def main():
     ap.add_argument("--target", type=int, default=0, help="1: also the DESI target of every window as a field (auto-spectrum without shot "
                     "noise, cross-spectrum with the map, covariance); block areas only")
     ap.add_argument("--cov", type=int, default=1, help="0: no Gaussian covariances")
+    ap.add_argument("--clean-maps", type=int, default=0, help="NSIDE: no spectra; write the maps with the templates projected out, at "
+                    "this resolution (for pictures)")
     run(ap.parse_args())
 
 

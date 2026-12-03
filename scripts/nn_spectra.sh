@@ -8,6 +8,7 @@
 #   for A in train test all; do NAME=prod AREA=$A TAG=_$A NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh; done
 #   NAME=prod AREA=sky TAG=_sky NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh     # whole-sky maps of nn_sky.sh
 #   NAME=prod AREA=all TAG=_all_tgt NSIM=2 EXTRA="--target 1" sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh   # with the DESI targets as fields
+#   for S in prod prodh; do ...; NAME=$S AREA=sky TAG=_sky RUNS=lam3ft_s0 EXTRA="--clean-maps 256" sbatch -q debug -t 00:15:00 --export=ALL scripts/nn_spectra.sh; done   # pictures: maps with the templates projected out (Z0=1.5,2.0,2.5 for prodh)
 # Output: <set>/runs/spectra/spectra_<set><tag>.npz (small; the fits are made locally, spherexpump/nn/sigma8.py).
 source scripts/env.sh
 export OMP_NUM_THREADS=${THREADS:-128}
