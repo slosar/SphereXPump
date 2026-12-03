@@ -99,6 +99,9 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Paper, sixth pass, 2026-12-03:** second normalisation (kernel amplitude from DESI) removed from the text of the
+paper at the user's decision; pushed to Overleaf (749522a). Text only, no figure or code change.
+
 **Paper, fifth pass, 2026-12-03:** section 5.1 removed at the user's decision ("I don't believe we actually have a
 problem"); the maps against their targets at the end of section 4 with a white part removed from each of the
 three spectra (`fig_rho.py`); joint fit into section 5; pushed to Overleaf (c0fc715). No jobs.

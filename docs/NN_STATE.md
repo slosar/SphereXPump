@@ -51,9 +51,15 @@ its figure moved into section 5; the paragraph on sigma_8 per window says that t
 conclusions no longer speak of a normalisation problem; sigma_8 = 0.78 (+0.04, -0.03) is given as consistent with
 the fiducial value and as a demonstration. The numbers on the target auto-spectrum stay on record below and in
 the report; they are not in the paper.
-Open with the user: three `[Agent check: ...]` flags in the text (name and reference of the cube product, the
-statement on DESI weights against lensing, acknowledgments; the second was inside section 5.1 and went with it,
-so two remain).
+Sixth pass (2026-12-03, pushed to Overleaf as 749522a): the second normalisation (amplitude of the kernel from
+the DESI slices) is out of the text altogether, at the user's decision: the DESI biases are conditioned on an
+assumed sigma_8, so the bias of a map can only come from its auto-spectrum with its lensing cross-spectrum. The
+paper now says that only the shape r(z) of the kernel enters the fits. The factor f stays where it is part of
+what was done (the smooth kernel model of section 3.3, the kernel realisations, the appendix); it is no longer
+discussed as a source of uncertainty of the normalisation. The DESI-normalisation numbers remain in the code
+output (`sigma8.py`, `s8om.py`, `fig_sigma8.py`, `fig_contour.py` print them) and in the report.
+Open with the user: two `[Agent check: ...]` flags in the text (name and reference of the cube product;
+acknowledgments); whether the fits should be redone with f fixed to 1.
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.
 
