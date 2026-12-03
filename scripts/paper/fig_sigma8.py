@@ -3,10 +3,10 @@
     python scripts/paper/fig_sigma8.py
 
 sigma8.pdf          sigma_8 per window on the whole sky (reports/nn_sigma8/data/sigma8_sky.json, lensing data set
-                    ACT + Planck outside ACT, k < 0.15 h/Mpc), for the two normalisations of the map: from its own
-                    auto-spectrum (filled) and from the kernel in the units of the map measured against DESI (open).
-                    Thick bars: error of the fit; thin: with the uncertainty of the kernel. Band: mean of the first
-                    over z0 = 0.3 to 1.0 with the covariance between windows.
+                    ACT + Planck outside ACT, k < 0.15 h/Mpc), the map normalised with its own auto-spectrum.
+                    Thick bars: error of the fit; thin: with the uncertainty of the kernel. Band: mean over
+                    z0 = 0.3 to 1.0 with the covariance between windows. (The second normalisation, from the kernel
+                    measured against DESI, is printed but no longer drawn: decision of the user, 2026-12-03.)
 generalisation.pdf  amplitude of the lensing cross-spectrum and of the signal in the auto-spectrum on the held-out
                     area and on the sky outside the DESI footprint, relative to the training area, all fitted with
                     the same kernel (reports/nn_sigma8/data/areas.json, scripts/compare_areas.py)."""
@@ -38,12 +38,9 @@ def main():
     v, ef, et = (np.array([y[q] for y in x]) for q in ("sigma8", "err_fit", "err_total"))
     vd, efd = np.array([y["sigma8_desi"] for y in x]), np.array([y["sigma8_desi_err_fit"] for y in x])
     etd = np.hypot(efd, [y["sigma8_desi_err_nz"] for y in x])
-    for dx, val, e1, e2, col, kw, lab in ((-0.012, v, ef, et, C.BLUE, dict(), "normalised with the auto-spectrum of the map"),
-                                          (0.012, vd, efd, etd, C.ORANGE, dict(mfc="white"), "normalised with the kernel measured against DESI")):
-        ax.errorbar(zz + dx, val, e2, fmt="none", ecolor=col, elinewidth=0.6)
-        ax.errorbar(zz + dx, val, e1, fmt="o" if not kw else "s", ms=3.2, color=col, elinewidth=1.6, lw=0, mew=0.8, label=lab, **kw)
-    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.2, 1.75), xlim=(0.04, 1.06))
-    ax.legend(loc="upper right")
+    ax.errorbar(zz, v, et, fmt="none", ecolor=C.BLUE, elinewidth=0.6)
+    ax.errorbar(zz, v, ef, fmt="o", ms=3.2, color=C.BLUE, elinewidth=1.6, lw=0, mew=0.8)
+    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.2, 1.25), xlim=(0.04, 1.06))
     C.save(fig, "sigma8.pdf")
     print("auto:", [f"{a:.3f}±{b:.3f}" for a, b in zip(v, et)], "| desi:", [f"{a:.3f}±{b:.3f}" for a, b in zip(vd, etd)])
     print(f"mean auto {j['sigma8_diag_weights']:.3f} ± {j['err_diag_weights']:.3f}; S/N of the lensing cross-spectrum per window: "

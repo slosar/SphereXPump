@@ -13,6 +13,7 @@ reports/nn_z0500/data/bad_pixels.npz
 reports/nn_sigma8/data/spectra_prod_*.npz
 reports/nn_sigma8/data/xkern_all/xkernel_fit_z*.npz
 reports/nn_sigma8/data/lowres_*.npz
+reports/nn_sigma8/data/clean_*.npz
 reports/nn_sigma8/data/xkern_ft2/xkernel_fit_z*.npz
 # response fits of the new windows together with the ten narrow ones (27 MB; copies on NERSC project storage)
 reports/nn_prod/data/xkern_h/xkernel_fit_z*.npz

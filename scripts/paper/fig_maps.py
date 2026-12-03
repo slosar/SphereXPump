@@ -8,6 +8,11 @@ areas.pdf   left: the sky on which the maps are made and used, by area (training
             PR4 lensing masks on the sky used.
 maps.pdf    the thirteen penalised maps, smoothed with a Gaussian of 1.5 degrees FWHM inside the sky used for the
             spectra (deep fields left out), in units of the rms of the smoothed map.
+maps_deproj.pdf   the same with the six systematics templates of the spectra projected out of every map before the
+            smoothing (clean_256_prod.npz and clean_256_prodh.npz: spherexpump/nn/spectra.py --area sky
+            --clean-maps 256, the least squares of NaMaster on the whole sky used, at NSIDE 1024). Written when the
+            two files are there; maps_raw_check.pdf is then the same file's maps without the projection, and the
+            rms of the smoothed map before and after is printed.
 Equatorial coordinates, RA = 180 deg at the centre, RA increasing to the left. The images inside the PDF are raster."""
 import os
 
@@ -65,22 +70,35 @@ def main():
     print("areas, deg2:", dict(zip(labs, np.round(ar))), "| lensing:", dict(zip(kl, np.round(ak))), "| used for the spectra:", round(use.sum() * px))
 
     # ---- maps
-    usef = ring(use.astype(float))
-    wsm = hp.smoothing(usef, fwhm=np.radians(FWHM))
     div = LinearSegmentedColormap.from_list("div", ["#0f4a96", "#1b64be", "#84b9f3", "#efefef", "#f6a57b", "#c9501a", "#8f3208"])
     div.set_bad(GREY)
     div.set_under(GREY)
     run = C.RUNS[1][0]
+    usef = ring(use.astype(float))
+    panels(lambda z: ((L if z <= 1.0 else H)[f"map_z{int(round(1000 * z)):04d}_{run}"], usef), "maps.pdf", div)
+    fc = [os.path.join(C.S8D, f"clean_256_{s}.npz") for s in ("prod", "prodh")]
+    if all(os.path.exists(f) for f in fc):
+        K = [np.load(f) for f in fc]
+        get = lambda kind: (lambda z: (K[z > 1.0][f"{kind}_z{int(round(1000 * z)):04d}_{run}"], ring(K[z > 1.0]["cover"].astype(np.float64))))
+        s0, s1 = panels(get("raw"), "maps_raw_check.pdf", div), panels(get("clean"), "maps_deproj.pdf", div)
+        print("rms of the smoothed map with the templates projected out / without:", {z: round(b / a, 3) for z, a, b in zip(C.NARROW + C.BROAD, s0, s1)})
+
+
+def panels(get, name, div):
+    """One panel per window: get(z0) -> (map, NESTED, NaN where there is none; weight of every pixel, RING)."""
     zs = C.NARROW + C.BROAD
     ncol, nrow = 3, 5
     fig = plt.figure(figsize=(C.WIDTH, 5.85))
+    rms = []
     for i, z in enumerate(zs):
-        src = L if z <= 1.0 else H
-        m = ring(src[f"map_z{int(round(1000 * z)):04d}_{run}"].astype(np.float64))
+        m, usef = get(z)
+        m = ring(np.asarray(m, np.float64))
+        wsm = hp.smoothing(usef, fwhm=np.radians(FWHM))
         ok = (usef > 0) & np.isfinite(m)
-        m = np.where(ok, m - m[ok].mean(), 0.0)
+        m = np.where(ok, m - (m[ok] * usef[ok]).sum() / usef[ok].sum(), 0.0) * usef
         sm = hp.smoothing(m, fwhm=np.radians(FWHM)) / np.maximum(wsm, 1e-3)
         good = (usef > 0) & (wsm > 0.5)
+        rms.append(float(sm[good].std()))
         sm = np.where(good, sm / sm[good].std(), hp.UNSEEN)
         hp.mollview(sm, fig=fig.number, sub=(nrow, ncol, i + 1), title="", cmap=div, min=-3, max=3, cbar=False, rot=(180, 0, 0), badcolor=GREY,
                     bgcolor="white", notext=True, margins=(0.004, 0.004, 0.004, 0.004), xsize=1000)
@@ -92,7 +110,8 @@ def main():
     cb.set_label("smoothed map / its rms", fontsize=7)
     cb.ax.tick_params(labelsize=6.5)
     cb.outline.set_linewidth(0.4)
-    C.save(fig, "maps.pdf")
+    C.save(fig, name)
+    return rms
 
 
 if __name__ == "__main__":

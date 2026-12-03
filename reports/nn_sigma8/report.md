@@ -633,3 +633,57 @@ give the low sigma_8 of the auto-spectrum route. The cause is not known. Not che
 (mode sums with the noisy random map as mask) against NaMaster on the same narrow slice; large-scale systematics of
 the DESI density; the terms between slices in a wide window. Errors here are Gaussian and diagonal in the bands.
 
+
+### Second pass on the paper figures (2026-12-03, after the user's reading)
+
+**The white part of the target auto-spectrum** (question of the user: the auto-spectrum of the target has a white
+part that is not known, so can C_tt / prediction be plotted at all?). `cl_tt` is the raw auto-spectrum minus the
+Poisson shot noise of the galaxies, `nvar` = sum of (w u)^2 / R2bar^2 of `target_multi.py`. That is not the whole
+white part: the Poisson level is 0.70 to 0.96 of the plateau of the raw target auto-spectrum at l > 900 (the rest
+is non-linear clustering or noise above Poisson). Upper bound on what a white term can do: subtract the whole
+plateau (`scripts/paper/fig_rho.py`, orange band in the figure). Weighted means over the bands with k < 0.15 h/Mpc:
+
+| z0 | Poisson / plateau | Poisson / signal, first and last band | C_tt / prediction, Poisson subtracted | the same, plateau subtracted | sigma_8 from the target alone: Poisson, plateau |
+|---|---|---|---|---|---|
+| 0.3 | 0.78 | 0.03, 0.12 | 1.19 | 1.16 | 0.90, 0.92 |
+| 0.4 | 0.70 | 0.05, 0.22 | 1.33 | 1.23 | 0.74, 0.77 |
+| 0.5 | 0.73 | 0.06, 0.35 | 1.35 | 1.21 | 0.71, 0.75 |
+| 0.6 | 0.83 | 0.08, 0.44 | 1.25 | 1.15 | 0.71, 0.74 |
+| 0.7 | 0.84 | 0.08, 0.49 | 1.22 | 1.11 | 0.76, 0.80 |
+| 0.8 | 0.84 | 0.08, 0.57 | 1.14 | 1.04 | 0.79, 0.83 |
+| 0.9 | 0.90 | 0.09, 0.78 | 1.06 | 0.97 | 0.81, 0.84 |
+| 1.0 | 0.96 | 0.14, 1.23 | 1.01 | 0.93 | 0.80, 0.83 |
+
+So the user's point holds for z0 >= 0.8, where the excess of the target auto-spectrum is within the uncertainty of
+its white part. It does not remove the excess at z0 <= 0.7 (1.11 to 1.23 with the largest possible white term), and
+the lowest band (l = 30 to 45), 1.4 to 1.7 times the prediction in every window, moves by 0.03 at most.
+
+**A line through the lensing cross-spectra of the three broad windows** (request of the user; a guide, no fit of
+sigma_8): the shape int R W_cmb w_l of the measured kernel R (`xkern_h/response_all.json`, linear between the
+slices), one free amplitude on the bands with k < 0.15 h/Mpc, ACT + Planck outside ACT: chi2 = 37.0 / 29, 31.6 / 33,
+36.1 / 35 for z0 = 1.5, 2.0, 2.5. The amplitude has no meaning (R of `response.py` is not in the units of the map).
+
+**Figure of sigma_8 per window**: only the auto-spectrum normalisation is drawn (decision of the user); the DESI
+normalisation stays in the text and in the Omega_m, sigma_8 figure.
+
+**The maps with the templates projected out before the smoothing** (request of the user, to see whether the
+gradients of the maps above z = 1 go away). `spectra.py --area sky --clean-maps 256` (jobs 62495448, 62495457): the
+least squares of NaMaster on the whole sky used, at NSIDE 1024, six templates (nhits, rms, valid, stars, E(B-V),
+zodi); the coefficients agree with those stored by the spectra runs to rounding. Files `clean_256_prod.npz`,
+`clean_256_prodh.npz`; figure `Paper/figures/maps_deproj.pdf` (`scripts/paper/fig_maps.py`). Penalised maps:
+
+| z0 | rms at 20 deg FWHM / rms at 1.5 deg: as made, templates out | variance at 1.5 deg taken out |
+|---|---|---|
+| 0.1 | 0.27, 0.33 | -49% (added) |
+| 0.2 to 0.9 | 0.15 to 0.22, 0.15 to 0.22 | -0.3 to +3% |
+| 1.0 | 0.24, 0.19 | +4% |
+| 1.5 | 0.32, 0.28 | -17% (added) |
+| 2.0 | 0.33, 0.33 | -3% (added) |
+| 2.5 | 0.34, 0.26 | +7% |
+
+The gradients do not go away. At z0 = 2.5 the bright edge near RA = 300 to 330 deg and the low region at the top of
+the northern cap are gone, at z0 = 1.0 and 1.5 the low rim at the top of the northern cap is weaker, and at z0 = 2.0
+nothing changes; structure on tens of degrees remains in all three broad windows (the north against the south at
+z0 = 1.5 and 2.0). At z0 = 0.1 and 1.5 the projection adds variance on these scales: the coefficients are fixed by
+the pixel-level correlation at NSIDE 1024 (6% of the pixel variance at z0 = 0.1) and the templates carry more
+large-scale structure than the map. The figure in the paper stays the one without projection.

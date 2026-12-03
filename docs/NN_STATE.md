@@ -15,9 +15,20 @@ clone of the Overleaf project; `Paper` in the repository root is a soft link to 
 reviewed, agreed by the user and then implemented: all sections are written, 13 figures, bibliography by adstex
 (`main.bib`, keys are arXiv numbers), pushed to Overleaf as commit e0a79a2. Figures: `scripts/paper/fig_*.py`
 (each writes into `Paper/figures/`; `scripts/make_arch_plot.py Paper/figures paper` for the network diagram).
-Open with the user: which of the two figures of the spectra between maps to keep (A: triangle, B: matrix); four
-`[Agent check: ...]` flags in the text (name and reference of the cube product, reference for the transform
-library, the statement on DESI weights against lensing, acknowledgments); the title of section 5.1.
+Second pass after the user's reading (2026-12-03, later the same day): both figures of the spectra between maps
+stay; the figure of sigma_8 per window shows the auto-spectrum normalisation only; the lensing figure has a guide
+line through the three broad windows (measured kernel, free amplitude; no fit of sigma_8); the figure of the maps
+against their targets shows how far the white part of the target can move its auto-spectrum (see below); a variant
+of the figure of the maps with the six templates projected out before the smoothing (`figures/maps_deproj.pdf`,
+from `spectra.py --area sky --clean-maps 256`, files `reports/nn_sigma8/data/clean_256_prod.npz` and
+`clean_256_prodh.npz`, not in git; copies in `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/` and
+`.../nn_prodh/spectra/`). Result: the gradients of the maps above z = 1 change but do not go away (table in the
+last section of `reports/nn_sigma8/report.md`). The user fixed the transform-library flag (footnote to github.com/slosar/almond) and
+edited abstract, captions and the paragraph on the maps on Overleaf.
+Open with the user: three `[Agent check: ...]` flags in the text (name and reference of the cube product, the
+statement on DESI weights against lensing, acknowledgments); whether the template-cleaned maps replace the figure
+of the maps; whether the DESI normalisation should also leave the text of sections 5 and 5.1 and the Omega_m,
+sigma_8 figure.
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.
 
@@ -37,6 +48,11 @@ sigma_8 fit with the measurement covariance; the three broad windows against len
   The targets alone give sigma_8 = 0.71 to 0.81 by the auto-spectrum route: the low sigma_8 is in the DESI targets
   and the model of them, not made by the network. Not understood; this is the next thing to look at (DESI only:
   narrow-slice biases against wide windows, large-scale systematics, estimator of bias.py against NaMaster).
+  Caveat found on the second pass (question of the user): the shot noise subtracted from the target is the Poisson
+  value, 0.70 to 0.96 of the plateau of its raw auto-spectrum at l > 900. With the whole plateau subtracted the
+  ratios are 1.16, 1.23, 1.21, 1.15, 1.11, 1.04, 0.97, 0.93 and sigma_8 from the targets alone 0.92, 0.77, 0.75,
+  0.74, 0.80, 0.83, 0.84, 0.83: at z0 >= 0.8 the excess is within the uncertainty of the white part, at z0 <= 0.7
+  and in the lowest band it is not (table in `reports/nn_sigma8/report.md`, last section).
 
 **Where the work stood before the paper:**
 

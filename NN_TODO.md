@@ -99,6 +99,10 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Paper, second pass, 2026-12-03:** figure changes asked by the user after reading the draft (jobs 62495448 and
+62495457, `spectra.py --clean-maps 256` for `prod` and `prodh`, finished). Details: section 0 of
+`docs/NN_STATE.md` and the last section of `reports/nn_sigma8/report.md`.
+
 **Paper, 2026-12-03 (user: "Go ahead and do new work and implement the paper"):** done and pushed to Overleaf
 (e0a79a2). Jobs of the day, all finished: 62489859 (whole-sky maps of `prodh`), 62489860 / 62489861 (spectra of
 `prodh`, sky and skyout), 62489915 and 62490958 (`spectra.py --area all --target 1`: the DESI targets as fields,

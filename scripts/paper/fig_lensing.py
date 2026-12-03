@@ -4,7 +4,10 @@
 
 z0 <= 1: reports/nn_sigma8/data/spectra_prod_sky.npz with the fits of sigma8_sky.npz (lensing cross-spectrum and
 auto-spectrum of the map fitted together, ACT + Planck outside ACT; the line of the Planck panel points is the same
-amplitude on the whole Planck mask). z0 = 1.5, 2.0, 2.5: spectra_prodh_sky.npz, no fit. Grey: the bands with
+amplitude on the whole Planck mask). z0 = 1.5, 2.0, 2.5: spectra_prodh_sky.npz; the line is the measured kernel of
+the map (reports/nn_prod/data/xkern_h/response_all.json, linear between the slices, zero outside z = 0.05 to 3.35)
+with one free amplitude fitted to the lensing cross-spectra on the grey bands, a guide and nothing more: these
+windows enter no fit of sigma_8. Grey: the bands with
 l <= 0.15 h/Mpc x chi(z0). The number in every panel is the significance of the detection on those bands, ACT and
 Planck outside ACT together: sqrt(chi2 of zero signal - number of bands), Gaussian covariance. Writes lensing.pdf
 and prints the numbers (also the signal-to-noise of the fitted amplitude for z0 <= 1)."""
@@ -29,9 +32,28 @@ def detect(S, ir, iz, sel, cs=("act", "planck_noact")):
     return float(np.sqrt(max(chi2 - n, 0.0))), chi2, n
 
 
+def guide(SP, S, ir, iz, z0, bsel):
+    """Broad windows: the shape int R W_cmb w_l of the measured kernel R with one amplitude fitted to the lensing
+    cross-spectra (ACT + Planck outside ACT, Gaussian covariance). Returns the amplitude (no meaning: R of
+    response.py is not in the units of the map), its error, chi2, degrees of freedom, and the curve on the Planck mask."""
+    m = json.load(open(os.path.join(C.XKH, "response_all.json")))["maps"][f"{z0:.1f}"]
+    zk, R = np.array(m["z"]), np.array(m["R"])[m["runs"].index(RUN)]
+    r = np.interp(SP.th.z, np.r_[zk[0] - 0.05, zk, zk[-1] + 0.05], np.r_[0.0, R, 0.0], left=0.0, right=0.0)
+    num = den = 0.0
+    for c in ("act", "planck_noact"):
+        t, ic = (SP.op_km[c] @ r)[bsel], np.linalg.inv(S[f"cov_km_{c}"][ir, iz][np.ix_(bsel, bsel)].astype(float))
+        num, den = num + t @ ic @ S[f"cl_km_{c}"][ir, iz][bsel], den + t @ ic @ t
+    amp = num / den
+    chi2 = sum(float((d := S[f"cl_km_{c}"][ir, iz][bsel] - amp * (SP.op_km[c] @ r)[bsel]) @ np.linalg.solve(S[f"cov_km_{c}"][ir, iz][np.ix_(bsel, bsel)].astype(float), d))
+               for c in ("act", "planck_noact"))
+    return amp, 1 / np.sqrt(den), chi2, 2 * int(bsel.sum()) - 1, amp * (SP.op_km["planck"] @ r)
+
+
 def main():
     from spherexpump.nn import sigma8 as S8
     th = S8.Theory()
+    SPH = S8.Spectra(os.path.join(C.S8D, "spectra_prodh_sky.npz"), th, 0.15)
+    gd = {}
     SN, SH = np.load(os.path.join(C.S8D, "spectra_prod_sky.npz")), np.load(os.path.join(C.S8D, "spectra_prodh_sky.npz"))
     J, A = json.load(open(os.path.join(C.S8D, "sigma8_sky.json"))), np.load(os.path.join(C.S8D, "sigma8_sky.npz"))
     fig, axs = layout(own_y=True)
@@ -47,6 +69,9 @@ def main():
         ax.axhline(0, color=C.INK2, lw=0.5)
         sel = leff < LMAXSHOW
         top = 0.0
+        if z0 > 1.0:
+            gd[z0] = guide(SPH, S, ir, iz, z0, bsel)
+            ax.plot(leff[sel], 1e6 * (leff * gd[z0][4])[sel], color=C.INK, lw=0.8, zorder=5)
         for k, (c, col, mk) in enumerate((("act", C.BLUE, "o"), ("planck", C.ORANGE, "s"))):
             cl, e = S[f"cl_km_{c}"][ir, iz], np.sqrt(np.diag(S[f"cov_km_{c}"][ir, iz]))
             if z0 <= 1.0 and c == "planck":                              # one amplitude for both data sets
@@ -74,6 +99,9 @@ def main():
     print("z0 | bands to l | detection sigma (ACT + Planck outside ACT), chi2 / bands | ACT alone | Planck alone | S/N of the fitted amplitude: both, ACT, Planck")
     for r in rows:
         print(f"  {r[0]:.1f}  {r[1]:4.0f}  {r[2]:5.1f}  {r[3]:7.1f} / {r[4]:2d}  {r[5]:5.1f}  {r[6]:5.1f}  |  {r[7]:5.1f} {r[8]:5.1f} {r[9]:5.1f}")
+    print("broad windows, shape of the measured kernel with a free amplitude: chi2 / dof, signal-to-noise of the amplitude")
+    for z0, g in gd.items():
+        print(f"  {z0:.1f}  {g[2]:.1f} / {g[3]}  {g[0] / g[1]:.1f}")
 
 
 if __name__ == "__main__":
