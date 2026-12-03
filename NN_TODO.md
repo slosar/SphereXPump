@@ -99,6 +99,9 @@ Still open:
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
 
+**Parked, to come back to (user, 2026-12-03):** the factor f on the BGS and LRG slices and the second
+normalisation. f stays in the paper for now. Argument, numbers and four ways to settle it: `docs/NN_F_FACTOR.md`.
+
 **Paper, sixth pass, 2026-12-03:** second normalisation (kernel amplitude from DESI) removed from the text of the
 paper at the user's decision; pushed to Overleaf (749522a). Text only, no figure or code change.
 

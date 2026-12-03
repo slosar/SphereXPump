@@ -59,7 +59,9 @@ what was done (the smooth kernel model of section 3.3, the kernel realisations, 
 discussed as a source of uncertainty of the normalisation. The DESI-normalisation numbers remain in the code
 output (`sigma8.py`, `s8om.py`, `fig_sigma8.py`, `fig_contour.py` print them) and in the report.
 Open with the user: two `[Agent check: ...]` flags in the text (name and reference of the cube product;
-acknowledgments); whether the fits should be redone with f fixed to 1.
+acknowledgments). Parked by the user ("leave it in for now ... let us come back to it after I think about it"):
+whether f stays in the paper; the argument on f and on the second normalisation, with the numbers and the ways to
+settle it, is in `docs/NN_F_FACTOR.md`.
 Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
 sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.
 
