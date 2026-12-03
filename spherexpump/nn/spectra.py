@@ -38,6 +38,12 @@ cross-spectra of every pair of maps of a run, the lensing cross-spectra, and len
 between different windows of a run (`covj_*`: auto with auto, lensing cross with lensing cross, lensing cross with
 auto), which gives the covariance of sigma_8 between windows.
 
+`--target 1` (block areas): the DESI target of every window as one more field. The target of target_multi.py is
+t = comp x (overdensity that responds to matter with the window W and unit bias), so its field has the mask
+cover x comp; its shot noise (`nvar`) is subtracted as a white coupled spectrum. Stored: `cl_tt` (noise subtracted),
+`cl_tt_raw`, `n_tt`, `cl_mt` (map x target), `cl_mm_tfoot` (the map on the footprint of the target, completeness
+above 0.5), and the Gaussian covariance blocks `tcov_<a>_<b>` between the three (one mask for all of them).
+
 Output <directory>/spectra_<name>.npz; the fits are made locally (spherexpump/nn/sigma8.py)."""
 import argparse
 import json
@@ -104,6 +110,12 @@ def wmean(x, w):
 def full_ell(leff, clb):
     """Band powers to all multipoles 0 .. LMAX (linear between band centres, flat outside)."""
     return np.interp(np.arange(LMAX + 1), leff, clb)
+
+
+def gcov(nmt, cw, c11, c12, c21, c22, wa, wb):
+    """Gaussian covariance of the spectrum of fields (a1, a2) with that of (b1, b2): c11 = C(a1, b1), c12 = C(a1, b2),
+    c21 = C(a2, b1), c22 = C(a2, b2), all coupled-level spectra on every multipole."""
+    return nmt.gaussian_covariance(cw, 0, 0, 0, 0, [c11], [c12], [c21], [c22], wa, wb=wb)
 
 
 def run(a):
@@ -299,6 +311,72 @@ def run(a):
         out["cl_runs"] = np.array([dec_(W_mm["all"], acl(alm["all"][0, i], alm["all"][1, i])) for i in range(nz)])
     say("map spectra done")
 
+    # ---- the DESI target of every window as a field (`--target 1`): auto-spectrum without its shot noise, cross-spectrum
+    # with the map, the auto-spectrum of the map on the footprint of the target, and their Gaussian covariance
+    if a.target:
+        if a.area in ("sky", "skyout"):
+            raise SystemExit("--target needs the blocks of the set (an area inside the footprint)")
+        opix = hp.nside2pixarea(NSIDE)
+        cl_tt, cl_tt_raw, n_tt, area_t = np.zeros((nz, nb)), np.zeros((nz, nb)), np.zeros((nz, nb)), np.zeros(nz)
+        cl_mt, cl_mmt = np.zeros((nr, nz, nb)), np.zeros((nr, nz, nb))
+        bpw_tt = np.zeros((nz, nb, LMAX + 1), np.float32)
+        tcov = {k: np.zeros((nr, nz, nb, nb), np.float32) for k in ("mt_mt", "mm_mm", "tt_tt", "mt_mm", "mt_tt", "mm_tt")}
+        for iz, z in enumerate(z0s):
+            Tz = np.load(os.path.join(root, f"target_{N.ztag(z)}.npz"))
+            gcomp = G(Tz["comp"])                                            # mean completeness of the valid blocks of a pixel
+            wt = M * gcomp                                                   # t = comp x overdensity: the mask of the target field
+            wm = M * (gcomp > 0.5)                                           # the map on the footprint of the target
+            dl = np.where(gcomp > 1e-3, G(Tz["t"]) / np.maximum(gcomp, 1e-3), 0.0)
+            dl = np.where(wt > 0, dl - wmean(dl, wt), 0.0)
+            # shot noise: the masked map is the sum of t over the valid blocks of a pixel / 4, so its variance is the sum of nvar / 16
+            nvar_pix = np.bincount(G.par, np.asarray(Tz["nvar"], np.float64)[ok], G.npix) / 16.0
+            nl = np.full(LMAX + 1, opix * nvar_pix.mean())                   # coupled noise spectrum (white)
+            ft = nmt.NmtField(wt, [dl], lmax=LMAX, beam=pw, n_iter=0, n_iter_mask=1)
+            fmk = nmt.NmtField(wm, None, spin=0, lmax=LMAX, n_iter_mask=1)
+            w_tt = nmt.NmtWorkspace.from_fields(ft, ft, bins)
+            ptt = acl(ft.alm[0], ft.alm[0])
+            cl_tt[iz], cl_tt_raw[iz] = dec_(w_tt, ptt, nl), dec_(w_tt, ptt)
+            n_tt[iz] = cl_tt_raw[iz] - cl_tt[iz]
+            area_t[iz] = wm.sum() * area
+            bpw_tt[iz] = w_tt.get_bandpower_windows()[0, :, 0, :]
+            on = wm > 0
+            Tc = []
+            for t in tnames:
+                x = np.where(on, T[t] - wmean(T[t], wm), 0.0)
+                Tc.append(x / np.sqrt(wmean(x ** 2, wm)))
+            cw = nmt.NmtCovarianceWorkspace.from_fields(fmk, fmk, fmk, fmk)   # one mask for all blocks: the completeness is close to 1
+            w_mm = w_mt = None
+            for ir, r in enumerate(runs):
+                x = G(maps[r, z])
+                x = np.where(on, x - wmean(x, wm), 0.0)
+                fm = nmt.NmtField(wm, [x], templates=[[t] for t in Tc] if nt else None, lmax=LMAX, beam=pw, n_iter=0, n_iter_mask=1)
+                if w_mm is None:
+                    w_mm, w_mt = nmt.NmtWorkspace.from_fields(fm, fm, bins), nmt.NmtWorkspace.from_fields(fm, ft, bins)
+                pmm, pmt = acl(fm.alm[0], fm.alm[0]), acl(fm.alm[0], ft.alm[0])
+                first = dec_(w_mm, pmm)
+                db = nmt.deprojection_bias(fm, fm, np.atleast_2d(full_ell(leff, first) * pw ** 2), n_iter=0)[0] if (a.dbias and nt) else None
+                cl_mmt[ir, iz] = dec_(w_mm, pmm, db)
+                cl_mt[ir, iz] = dec_(w_mt, pmt)                              # no deprojection bias for the cross-spectrum
+                fmm = full_ell(leff, cl_mmt[ir, iz]) * pw ** 2
+                ftt = full_ell(leff, cl_tt[iz]) * pw ** 2 + nl               # with the shot noise
+                fmt = full_ell(leff, cl_mt[ir, iz]) * pw ** 2
+                tcov["mt_mt"][ir, iz] = gcov(nmt, cw, fmm, fmt, fmt, ftt, w_mt, w_mt)
+                tcov["mm_mm"][ir, iz] = gcov(nmt, cw, fmm, fmm, fmm, fmm, w_mm, w_mm)
+                tcov["tt_tt"][ir, iz] = gcov(nmt, cw, ftt, ftt, ftt, ftt, w_tt, w_tt)
+                tcov["mt_mm"][ir, iz] = gcov(nmt, cw, fmm, fmm, fmt, fmt, w_mt, w_mm)
+                tcov["mt_tt"][ir, iz] = gcov(nmt, cw, fmt, fmt, ftt, ftt, w_mt, w_tt)
+                tcov["mm_tt"][ir, iz] = gcov(nmt, cw, fmt, fmt, fmt, fmt, w_mm, w_tt)
+                del fm
+            hi = leff > 900
+            say(f"target z0 = {z}: footprint {area_t[iz]:.0f} deg2; shot noise / auto-spectrum at l > 900: {(n_tt[iz][hi] / cl_tt_raw[iz][hi]).mean():.3f}; "
+                f"correlation map x target / sqrt(auto auto - noise), bands 3 to 8, per run "
+                f"{[round(float((cl_mt[ir, iz, 3:8] / np.sqrt(np.abs(cl_mmt[ir, iz, 3:8] * cl_tt[iz, 3:8]))).mean()), 3) for ir in range(nr)]}")
+            del ft, fmk, cw, w_tt, w_mm, w_mt
+        out.update(cl_tt=cl_tt, cl_tt_raw=cl_tt_raw, n_tt=n_tt, cl_mt=cl_mt, cl_mm_tfoot=cl_mmt, area_tfoot=area_t, bpw_tt=bpw_tt)
+        for k, v in tcov.items():
+            out[f"tcov_{k}"] = v
+        say("target spectra done")
+
     # ---- lensing simulations: transfer function, and the scatter of the cross-spectra with the real maps
     del fk
     tnum, tden, sims = ({c: [] for c in KCONF} for _ in range(3))
@@ -392,6 +470,8 @@ def main():
     ap.add_argument("--nsim", type=int, default=100, help="simulation pairs per lensing map (transfer function, scatter)")
     ap.add_argument("--skip", default="", help="templates left out of the deprojection, e.g. zodi,ebv")
     ap.add_argument("--dbias", type=int, default=1, help="0: no deprojection bias")
+    ap.add_argument("--target", type=int, default=0, help="1: also the DESI target of every window as a field (auto-spectrum without shot "
+                    "noise, cross-spectrum with the map, covariance); block areas only")
     ap.add_argument("--cov", type=int, default=1, help="0: no Gaussian covariances")
     run(ap.parse_args())
 

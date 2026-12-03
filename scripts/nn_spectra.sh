@@ -7,6 +7,7 @@
 #   Z0=0.3,0.5 NSIM=2 TAG=_test sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh     # short test
 #   for A in train test all; do NAME=prod AREA=$A TAG=_$A NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh; done
 #   NAME=prod AREA=sky TAG=_sky NSIM=200 sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh     # whole-sky maps of nn_sky.sh
+#   NAME=prod AREA=all TAG=_all_tgt NSIM=2 EXTRA="--target 1" sbatch -q debug -t 00:30:00 --export=ALL scripts/nn_spectra.sh   # with the DESI targets as fields
 # Output: <set>/runs/spectra/spectra_<set><tag>.npz (small; the fits are made locally, spherexpump/nn/sigma8.py).
 source scripts/env.sh
 export OMP_NUM_THREADS=${THREADS:-128}
