@@ -2,6 +2,7 @@
 --block conv3 --nfeat 32 --width 32,64,64,64 --stars 0 --outlier 0) and of the training loss.
 
     python scripts/make_arch_plot.py reports/nn_z0500
+    python scripts/make_arch_plot.py Paper/figures paper      # the production set, for the paper: network.pdf
 
 The layer sizes below are those of model.py; the parameter counts are computed here from them and
 must add up to n_params of the run's config.json (90,209)."""
@@ -32,6 +33,8 @@ assert P_SPEC + P_BLOCK == 90209, P_SPEC + P_BLOCK
 
 def main():
     out = sys.argv[1]
+    paper = len(sys.argv) > 2 and sys.argv[2] == "paper"       # the production set, larger type, PDF (network.pdf)
+    fs = 1.0                                                # the paper shows the figure sideways on a full page
     fig, ax = plt.subplots(figsize=(14.5, 9.6))
     ax.set_xlim(0, 145)
     ax.set_ylim(0, 96)
@@ -39,7 +42,7 @@ def main():
     ax.axis("off")
 
     def text(x, y, s, size=8.5, color=INK, ha="center", va="center", **kw):
-        ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, linespacing=1.25, **kw)
+        ax.text(x, y, s, fontsize=size * fs, color=color, ha=ha, va=va, linespacing=1.25, **kw)
 
     def tensor(x, yc, w, h, label, fc=BLUE_F, ec=BLUE):
         ax.add_patch(Rectangle((x, yc - h / 2), w, h, fc=fc, ec=ec, lw=1.1))
@@ -127,21 +130,27 @@ def main():
 
     # ---------------------------------------------------------------- 3. loss
     title(27.5, "3. Loss, in harmonic space (no parameters)",
-          "full batch: every step uses all 6,850,685 training blocks")
+          "full batch: every step uses all blocks of the training area" if paper else "full batch: every step uses all 6,850,685 training blocks")
     yC, h = 13.5, 4.2
     elbow([(131.5, yB - 0.5), (131.5, 29.5), (60, 29.5), (60, 22.2), (12, 22.2), (12, yC + h)])
-    box(1, 23, yC - h, yC + h, "map m, NSIDE 2048\n9,739,242 blocks\n7,983 deg²", fc=ORANGE_F, ec=ORANGE)
-    box(30, 54, yC - h, yC + h, "× completeness × mask of\nthe training cells (211 of\n299 NSIDE-8 cells)", fc=ORANGE_F, ec=ORANGE)
-    box(61, 81, yC - h, yC + h, "spherical harmonic\ntransform: a$_{\\ell m}$,\n30 ≤ ℓ ≤ 526", fc=ORANGE_F, ec=ORANGE)
-    box(88, 113, yC - h, yC + h, "r$_b$: correlation coefficient\nwith the target a$_{\\ell m}$ in\n10 bands of Δℓ = 50", fc=ORANGE_F, ec=ORANGE)
-    box(120, 144, yC - h, yC + h, "loss = − Σ$_b$ w$_b$ r$_b$\nw$_b$ ∝ modes × S / (S + N)\nof the target", fc=ORANGE_F, ec=ORANGE)
+    box(1, 23, yC - h, yC + h, "map m, NSIDE 2048\n13.8 million blocks\n11,342 deg²" if paper else "map m, NSIDE 2048\n9,739,242 blocks\n7,983 deg²", fc=ORANGE_F, ec=ORANGE)
+    box(30, 54, yC - h, yC + h, "× completeness × mask\nof the training cells\n(226 of 324 cells)" if paper else "× completeness × mask of\nthe training cells (211 of\n299 NSIDE-8 cells)", fc=ORANGE_F, ec=ORANGE)
+    box(61, 81, yC - h, yC + h, "spherical harmonic\ntransform: a$_{\\ell m}$,\n30 ≤ ℓ ≤ k$_{max}$χ(z$_0$)" if paper else "spherical harmonic\ntransform: a$_{\\ell m}$,\n30 ≤ ℓ ≤ 526", fc=ORANGE_F, ec=ORANGE)
+    box(88, 113, yC - h, yC + h, ("r$_b$: correlation with\nthe target a$_{\\ell m}$ in\nbands of Δℓ = 50" if paper else "r$_b$: correlation coefficient\nwith the target a$_{\\ell m}$ in\n10 bands of Δℓ = 50"), fc=ORANGE_F, ec=ORANGE)
+    box(120, 144, yC - h, yC + h, ("loss = − Σ$_b$ w$_b$ r$_b$\nw$_b$ ∝ modes × S / (S + N)" if paper else "loss = − Σ$_b$ w$_b$ r$_b$\nw$_b$ ∝ modes × S / (S + N)\nof the target"), fc=ORANGE_F, ec=ORANGE)
     for x0, x1 in ((23, 30), (54, 61), (81, 88), (113, 120)):
         arrow(x0, x1, yC)
-    box(84, 117, 20.6, 26.2, "target: DESI DR1 LRG overdensity, Gaussian\nwindow in redshift, z0 = 0.5, σ = 0.05", size=8)
+    box(84, 117, 20.6, 26.2, "target: DESI DR1 tracers, Gaussian\nwindow in redshift around z$_0$" if paper else "target: DESI DR1 LRG overdensity, Gaussian\nwindow in redshift, z0 = 0.5, σ = 0.05", size=8)
     elbow([(100.5, 20.6), (100.5, yC + h)])
     elbow([(132, yC - h), (132, 5.2), (12, 5.2), (12, yC - h)], ls=(0, (4, 2.5)))
-    text(72, 6.1, "gradient dL/dm by backpropagation through the transform; a second forward pass turns it into the gradient of the parameters",
+    text(72, 6.1, "gradient dL/dm by backpropagation through the transform; a second forward pass gives the gradient of the parameters" if paper else
+         "gradient dL/dm by backpropagation through the transform; a second forward pass turns it into the gradient of the parameters",
          size=8, color=INK2, va="bottom")
+    if paper:
+        text(72.5, 1.6, f"{P_SPEC + P_BLOCK:,} parameters in total", size=8.5, color=INK2)
+        fig.savefig(os.path.join(out, "network.pdf"), bbox_inches="tight", facecolor="white")
+        print("wrote network.pdf")
+        return
     text(72.5, 1.6, f"{P_SPEC + P_BLOCK:,} parameters in total · AdamW, learning rate 2 × 10⁻³ (10 steps of warm-up, cosine decay to 5%), "
                     "weight decay 10⁻⁴ · 300 steps · float16 autocast · 32 GPUs, 7.4 s per step",
          size=8, color=INK2)

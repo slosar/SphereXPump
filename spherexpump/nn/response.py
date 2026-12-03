@@ -63,7 +63,7 @@ class Theory:
 
     def __init__(self, cosmo=COSMO, zmax=3.6):
         import camb
-        pars = camb.set_params(H0=cosmo["H0"], ombh2=cosmo["ombh2"], omch2=cosmo["omch2"], ns=cosmo["ns"], As=cosmo["As"])
+        pars = camb.set_params(H0=cosmo["H0"], ombh2=cosmo["ombh2"], omch2=cosmo["omch2"], ns=cosmo["ns"], As=cosmo["As"], DoLensing=False)
         bg = camb.get_background(pars)
         self.pk = camb.get_matter_power_interpolator(pars, zmax=zmax, kmax=20.0, nonlinear=True, hubble_units=False, k_hunit=False)
         self.dz = K.DZ_FINE
@@ -195,7 +195,7 @@ def anchors(maps):
             for m in maps if ANCHOR_RUN in m["runs"] and m["z0"] <= ANCHOR_ZMAX + 1e-6 and m["sigma_z"] < ANCHOR_SIGMA]
 
 
-def run(d, splits=("train", "val"), bands="lin"):
+def run(d, splits=("train", "val"), bands="lin", fixed=None, suffix=""):
     """Fits alpha on every area, combines the areas (inverse-variance mean; the error is scaled by sqrt(chi2 / dof)
     when the areas disagree), and corrects every map on every area with the combined value. Written per area:
     response_<split>.json (R, its jackknife error at the combined alpha, and R at alpha + its error, `R_hi`) and
@@ -224,7 +224,10 @@ def run(d, splits=("train", "val"), bands="lin"):
     if len(splits) > 1 and chi2 > len(splits) - 1:
         err *= np.sqrt(chi2 / (len(splits) - 1))
     print(f"combined: alpha {alpha:+.3f} +- {err:.3f} (chi2 {chi2:.1f} for {len(splits) - 1} degree of freedom; error scaled if chi2 is larger)")
-    tag = "" if bands == "lin" else "_" + bands
+    if fixed is not None:                                                     # e.g. the value of all areas together, for every area
+        alpha, err = fixed
+        print(f"used instead: alpha {alpha:+.3f} +- {err:.3f} (given)")
+    tag = ("" if bands == "lin" else "_" + bands) + suffix
     for sp in splits:
         res = dict(split=sp, bands=bands, alpha=alpha, alpha_err=err, alpha_chi2=chi2, alpha_areas={s: fits[s] for s in splits},
                    anchor_run=ANCHOR_RUN, far=FAR, maps={})
@@ -248,9 +251,11 @@ def main():
     ap.add_argument("--splits", default="train,val", help="areas; never the test area before the final model is chosen")
     ap.add_argument("--bands", default="lin", choices=["lin", "all"])
     ap.add_argument("--anchor", default=ANCHOR_RUN, help="run whose maps anchor alpha (the penalised maps), e.g. lam3ft2_s0 for the refined maps")
+    ap.add_argument("--alpha", default="", help="value,error: correct with this coefficient in place of the one fitted on the given areas")
+    ap.add_argument("--suffix", default="", help="appended to the names of the output files")
     a = ap.parse_args()
     globals()["ANCHOR_RUN"] = a.anchor
-    run(a.dir, tuple(a.splits.split(",")), a.bands)
+    run(a.dir, tuple(a.splits.split(",")), a.bands, tuple(float(x) for x in a.alpha.split(",")) if a.alpha else None, a.suffix)
 
 
 if __name__ == "__main__":

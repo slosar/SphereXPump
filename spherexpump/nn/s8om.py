@@ -53,9 +53,9 @@ def make_theory(om, s8, base=COSMO):
     """Theory of sigma8.py for a flat LCDM with this Omega_m (neutrinos included) and sigma_8."""
     import camb
     h = base["H0"] / 100
-    p0 = camb.set_params(H0=base["H0"], ombh2=base["ombh2"], omch2=base["omch2"], ns=base["ns"], As=base["As"])
+    p0 = camb.set_params(H0=base["H0"], ombh2=base["ombh2"], omch2=base["omch2"], ns=base["ns"], As=base["As"], DoLensing=False)
     omch2 = om * h * h - base["ombh2"] - p0.omnuh2
-    pars = camb.set_params(H0=base["H0"], ombh2=base["ombh2"], omch2=omch2, ns=base["ns"], As=base["As"])
+    pars = camb.set_params(H0=base["H0"], ombh2=base["ombh2"], omch2=omch2, ns=base["ns"], As=base["As"], DoLensing=False)
     pars.set_matter_power(redshifts=[0.0], kmax=2.0)
     s0 = float(np.atleast_1d(camb.get_results(pars).get_sigma8_0())[0])        # sigma_8 is proportional to sqrt(As)
     return S8.Theory(dict(base, omch2=omch2, As=base["As"] * (s8 / s0) ** 2))

@@ -43,6 +43,8 @@ t = comp x (overdensity that responds to matter with the window W and unit bias)
 cover x comp; its shot noise (`nvar`) is subtracted as a white coupled spectrum. Stored: `cl_tt` (noise subtracted),
 `cl_tt_raw`, `n_tt`, `cl_mt` (map x target), `cl_mm_tfoot` (the map on the footprint of the target, completeness
 above 0.5), and the Gaussian covariance blocks `tcov_<a>_<b>` between the three (one mask for all of them).
+Also the cross-spectra of the targets with the lensing maps, `cl_kt_<c>`, with `cov_kt_<c>` (the covariance uses the
+shot noise of the whole footprint).
 
 Output <directory>/spectra_<name>.npz; the fits are made locally (spherexpump/nn/sigma8.py)."""
 import argparse
@@ -449,6 +451,30 @@ def run(a):
         for c in KCONF:
             out[f"covj_kk_{c}"], out[f"covj_km_{c}"] = jkk[c], jkm[c]
         say("covariances done")
+    # ---- the DESI targets against lensing (`--target 1`): the same estimator as for the maps, no templates
+    if a.target:
+        ckt = {c: np.zeros((nz, nb)) for c in KCONF}
+        cov_kt = {c: np.zeros((nz, nb, nb), np.float32) for c in KCONF}
+        for iz, z in enumerate(z0s):
+            Tz = np.load(os.path.join(root, f"target_{N.ztag(z)}.npz"))
+            gcomp = G(Tz["comp"])
+            dl0 = np.where(gcomp > 1e-3, G(Tz["t"]) / np.maximum(gcomp, 1e-3), 0.0)
+            for c in KCONF:
+                wtc = masks[c] * gcomp                                       # target mask inside the lensing mask
+                dl = np.where(wtc > 0, dl0 - wmean(dl0, wtc), 0.0)
+                ft = nmt.NmtField(wtc, [dl], lmax=LMAX, beam=pw, n_iter=0, n_iter_mask=1)
+                w_kt = nmt.NmtWorkspace.from_fields(fmask[c], ft, bins)
+                Tb = out[f"transfer_{c}"]
+                ckt[c][iz] = dec_(w_kt, acl(kd[c], ft.alm[0])) / Tb
+                if a.cov:
+                    nvar_pix = np.bincount(G.par, np.asarray(Tz["nvar"], np.float64)[ok], G.npix) / 16.0
+                    ftt = full_ell(leff, out["cl_tt"][iz]) * pw ** 2 + hp.nside2pixarea(NSIDE) * nvar_pix.mean()
+                    fkt = full_ell(leff, ckt[c][iz] * Tb) * pw
+                    cov_kt[c][iz] = gcov(nmt, cw_k[c], full_ell(leff, cl_kk[c]), fkt, fkt, ftt, w_kt, w_kt) / np.outer(Tb, Tb)
+                del ft, w_kt
+            say(f"target z0 = {z} x lensing done")
+        for c in KCONF:
+            out[f"cl_kt_{c}"], out[f"cov_kt_{c}"] = ckt[c], cov_kt[c]
     os.makedirs(a.out, exist_ok=True)
     f = os.path.join(a.out, f"spectra_{a.name}{a.tag}.npz")
     np.savez(f, meta=json.dumps(dict(vars(a), code=N.code_version(), nsim={s: len(v) for s, v in ids.items()})), **out)

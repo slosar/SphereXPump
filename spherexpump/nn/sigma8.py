@@ -74,7 +74,7 @@ class Theory(R.Theory):
     def __init__(self, cosmo=COSMO, zmax=3.6):
         super().__init__(cosmo, zmax)
         import camb
-        pars = camb.set_params(H0=cosmo["H0"], ombh2=cosmo["ombh2"], omch2=cosmo["omch2"], ns=cosmo["ns"], As=cosmo["As"])
+        pars = camb.set_params(H0=cosmo["H0"], ombh2=cosmo["ombh2"], omch2=cosmo["omch2"], ns=cosmo["ns"], As=cosmo["As"], DoLensing=False)
         pars.set_matter_power(redshifts=[0.0], kmax=2.0)
         res = camb.get_results(pars)
         self.sigma8 = float(np.atleast_1d(res.get_sigma8_0())[0])
