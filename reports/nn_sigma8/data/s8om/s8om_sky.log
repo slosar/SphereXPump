@@ -1,0 +1,19 @@
+[     7 s] fiducial Omega_m 0.3131, sigma_8 0.8138; windows [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]; runs ['lam0ft_s0', 'lam3ft_s0']; data points per run [234, 234]; grid 27 x 33
+[    33 s] theory: Omega_m = 0.270 done
+[   164 s] theory: Omega_m = 0.295 done
+[   294 s] theory: Omega_m = 0.320 done
+[   424 s] theory: Omega_m = 0.345 done
+[   552 s] theory: Omega_m = 0.370 done
+[   678 s] theory: Omega_m = 0.395 done
+[   728 s] theory done
+[   735 s] lam0ft_s0: kernel realisations done; rms of the kernel term / data error, median over the data: auto 0.36, desi 0.61
+[   736 s] lam0ft_s0 auto_data : best Omega_m 0.321, sigma_8 0.760, chi2 266.4; at fiducial Omega_m: sigma_8 = 0.768 (0.756 to 0.780); chi2 at the fiducial point 281.7
+[   736 s] lam0ft_s0 desi_data : best Omega_m 0.343, sigma_8 0.851, chi2 200.0; at fiducial Omega_m: sigma_8 = 0.863 (0.849 to 0.877); chi2 at the fiducial point 218.8
+[   736 s] lam0ft_s0 auto      : best Omega_m 0.321, sigma_8 0.760, chi2 248.9; at fiducial Omega_m: sigma_8 = 0.768 (0.748 to 0.791); chi2 at the fiducial point 253.7
+[   736 s] lam0ft_s0 desi      : best Omega_m 0.331, sigma_8 0.791, chi2 160.9; at fiducial Omega_m: sigma_8 = 0.787 (0.750 to 0.825); chi2 at the fiducial point 162.8
+[   743 s] lam3ft_s0: kernel realisations done; rms of the kernel term / data error, median over the data: auto 0.44, desi 0.61
+[   745 s] lam3ft_s0 auto_data : best Omega_m 0.321, sigma_8 0.762, chi2 292.4; at fiducial Omega_m: sigma_8 = 0.772 (0.758 to 0.786); chi2 at the fiducial point 302.3
+[   745 s] lam3ft_s0 desi_data : best Omega_m 0.325, sigma_8 0.899, chi2 205.5; at fiducial Omega_m: sigma_8 = 0.907 (0.889 to 0.924); chi2 at the fiducial point 235.6
+[   745 s] lam3ft_s0 auto      : best Omega_m 0.321, sigma_8 0.781, chi2 261.6; at fiducial Omega_m: sigma_8 = 0.794 (0.764 to 0.830); chi2 at the fiducial point 263.1
+[   745 s] lam3ft_s0 desi      : best Omega_m 0.331, sigma_8 0.841, chi2 167.6; at fiducial Omega_m: sigma_8 = 0.841 (0.790 to 0.891); chi2 at the fiducial point 168.9
+[   745 s] wrote reports/nn_sigma8/data/s8om/s8om_sky.json

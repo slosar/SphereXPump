@@ -95,9 +95,16 @@ Still open:
 - Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
   two new targets.
 
-## In flight (updated 2026-12-02: nothing is running)
+## In flight (updated 2026-12-03: nothing is running)
 
 Recovery notes: `docs/NN_STATE.md`, section 0.
+
+**Paper, 2026-12-03 (user: "Go ahead and do new work and implement the paper"):** done and pushed to Overleaf
+(e0a79a2). Jobs of the day, all finished: 62489859 (whole-sky maps of `prodh`), 62489860 / 62489861 (spectra of
+`prodh`, sky and skyout), 62489915 and 62490958 (`spectra.py --area all --target 1`: the DESI targets as fields,
+the second with the targets against lensing and 50 simulations for the transfer function). Local: `s8om.py` on a
+fine grid. Open items are in section 0 of `docs/NN_STATE.md`; the first is the excess of large-scale power in the
+auto-spectra of the DESI targets (1.2 to 1.35 times the unit-bias prediction at z0 = 0.3 to 0.7).
 
 **Third round, 2026-12-01 (user, after the report on the wide windows):**
 

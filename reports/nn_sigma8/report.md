@@ -580,3 +580,56 @@ To remake everything locally from the spectra file:
     python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D --kmax 0.25 --tag _k25
     python -m spherexpump.nn.sigma8 $D/spectra_prodw.npz $X $D --nprior 0 --tag _nfree
     python scripts/make_sigma8_plots.py $D/spectra_prodw.npz $D reports/nn_sigma8/figures "" _cut
+
+## For the paper (2026-12-03): two parameters, the broad windows, the maps against their targets
+
+Penalised maps (`lam3ft_s0`) unless said otherwise. Figures: `Paper/figures/` (scripts in `scripts/paper/`).
+
+**Omega_m and sigma_8 from the windows 0.3 to 1.0 together** (`spherexpump/nn/s8om.py`; whole sky, ACT + Planck
+outside ACT, k < 0.15 h/Mpc, b and N free per window, measurement covariance between windows, kernel uncertainty
+from 300 joint realisations added as a covariance of the model; Omega_m through omega_c at fixed h, omega_b, n_s):
+
+    python -m spherexpump.nn.s8om reports/nn_sigma8/data/spectra_prod_sky.npz reports/nn_sigma8/data/xkern_all \
+        reports/nn_sigma8/data/s8om --nreal 300 --om 0.27 0.40 0.005 --s8 0.62 1.02 0.0125 --tag _sky
+
+| normalisation | covariance | sigma_8 | Omega_m | chi2 / dof |
+|---|---|---|---|---|
+| auto-spectrum | measurement only | 0.762 (0.746 to 0.780) | 0.321 (0.313 to 0.329) | 292.4 / 216 |
+| auto-spectrum | with the kernel | 0.781 (0.752 to 0.819) | 0.321 (0.314 to 0.328) | 261.6 / 216 |
+| kernel against DESI | measurement only | 0.899 (0.879 to 0.918) | 0.325 (0.312 to 0.338) | 205.5 / 154 |
+| kernel against DESI | with the kernel | 0.841 (0.791 to 0.892) | 0.331 (0.314 to 0.349) | 167.6 / 154 |
+
+Intervals: profile chi2 + 1. The fiducial point (0.313, 0.814) is 1.5 and 1.4 above the minimum of the two fits
+with the kernel. The Omega_m constraint is the shape of the auto-spectra at fixed h, omega_b and n_s; given the
+excess of large-scale power below it carries no weight. Without penalty: 0.760 and 0.791 with the kernel.
+
+**The three broad windows against lensing** (`spectra_prodh_sky.npz`, `spectra_prodh_skyout.npz`;
+`scripts/paper/fig_lensing.py`): sqrt(chi2 of zero - bands) on the bands with l <= 0.15 h/Mpc x chi(z0), ACT +
+Planck outside ACT: 66.4, 43.8, 10.9 for z0 = 1.5, 2.0, 2.5 (ACT alone 46.3, 30.3, 7.3; Planck alone 58.1, 39.7,
+9.7); outside the DESI footprint 48.3, 31.9, 5.3. For the ten narrow windows: 2.4, 9.3, 13.5, 18.2, 22.4, 26.5,
+31.0, 36.0, 39.9, 40.1. No fit is made for the broad windows (decision of the user).
+
+**The maps against their own DESI targets** (`spectra.py --area all --target 1`, job 62490958, 50 simulations;
+`scripts/paper/fig_rho.py`). Weighted means over the bands with k < 0.15 h/Mpc, DESI overlap:
+
+| z0 | kernel overlap O | C_mt / (O sqrt((C_mm - N) C_tt)), N fitted (N = 0, N = plateau) | C_tt / unit-bias prediction | target x lensing / unit-bias prediction | sigma_8 from the target alone |
+|---|---|---|---|---|---|
+| 0.1 | 0.924 | 0.999 (0.988, 1.011) | 1.59 +- 0.14 | 1.32 +- 0.92 | 0.85 +- 0.59 |
+| 0.2 | 0.999 | 0.996 (0.986, 1.009) | 1.34 +- 0.06 | 1.60 +- 0.27 | 1.13 +- 0.19 |
+| 0.3 | 0.999 | 1.000 (0.989, 1.024) | 1.19 +- 0.04 | 1.21 +- 0.15 | 0.90 +- 0.11 |
+| 0.4 | 0.999 | 1.026 (0.991, 1.045) | 1.33 +- 0.03 | 1.05 +- 0.13 | 0.74 +- 0.09 |
+| 0.5 | 0.997 | 1.033 (1.002, 1.088) | 1.35 +- 0.03 | 1.01 +- 0.11 | 0.71 +- 0.08 |
+| 0.6 | 0.996 | 1.055 (1.011, 1.103) | 1.25 +- 0.02 | 0.97 +- 0.07 | 0.71 +- 0.05 |
+| 0.7 | 0.993 | 1.074 (1.005, 1.112) | 1.22 +- 0.01 | 1.03 +- 0.06 | 0.76 +- 0.04 |
+| 0.8 | 0.998 | 1.062 (0.987, 1.104) | 1.14 +- 0.01 | 1.04 +- 0.05 | 0.79 +- 0.04 |
+| 0.9 | 0.998 | 1.047 (0.969, 1.117) | 1.06 +- 0.01 | 1.02 +- 0.05 | 0.81 +- 0.04 |
+| 1.0 | 0.984 | 1.022 (0.910, 1.099) | 1.01 +- 0.01 | 0.98 +- 0.05 | 0.80 +- 0.04 |
+
+Reading: (1) on large scales the map is its target up to a constant, there is no loss of cross-correlation;
+(2) the auto-spectrum of the target, which by construction has unit bias with the biases of `desi_bias.json`, has
+20 to 35% more power than predicted at z0 = 0.3 to 0.7 (1.4 to 1.7 times in the lowest band, l = 30 to 45, in
+every window), while its lensing cross-spectrum agrees with unit bias; (3) so the targets alone, without SPHEREx,
+give the low sigma_8 of the auto-spectrum route. The cause is not known. Not checked: the estimator of `bias.py`
+(mode sums with the noisy random map as mask) against NaMaster on the same narrow slice; large-scale systematics of
+the DESI density; the terms between slices in a wide window. Errors here are Gaussian and diagonal in the bands.
+

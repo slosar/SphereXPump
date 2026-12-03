@@ -4,13 +4,41 @@ Updated 2026-12-02. This file is the place to start after any interruption. Meth
 `docs/NN.md`. Results: `reports/nn_z0500/report.md`. Open items: `NN_TODO.md`. Overview of the
 state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
-## 0. Start here (state on 2026-12-02, 10:00 PST)
+## 0. Start here (state on 2026-12-03)
 
 **Nothing is running or queued on NERSC, and nothing local.** Everything is committed and pushed (`origin` and
 `nersc`), and the checkout on NERSC is at the head of `main`. History with all numbers and the decisions of the
-user: "In flight" part of `NN_TODO.md` (third round).
+user: "In flight" part of `NN_TODO.md`.
 
-**Where the work stands:**
+**The paper (2026-12-03).** Draft "Redshift slices without object catalogs" in `~/latex/Papers/SphereXPump` (git
+clone of the Overleaf project; `Paper` in the repository root is a soft link to it, not in git). The plan was
+reviewed, agreed by the user and then implemented: all sections are written, 13 figures, bibliography by adstex
+(`main.bib`, keys are arXiv numbers), pushed to Overleaf as commit e0a79a2. Figures: `scripts/paper/fig_*.py`
+(each writes into `Paper/figures/`; `scripts/make_arch_plot.py Paper/figures paper` for the network diagram).
+Open with the user: which of the two figures of the spectra between maps to keep (A: triangle, B: matrix); four
+`[Agent check: ...]` flags in the text (name and reference of the cube product, reference for the transform
+library, the statement on DESI weights against lensing, acknowledgments); the title of section 5.1.
+Decisions of the user of 2026-12-03: sigma_8 only for z0 <= 1 (no handle on bias evolution beyond); an Omega_m,
+sigma_8 fit with the measurement covariance; the three broad windows against lensing for the detection only.
+
+**New on 2026-12-03 (all in the paper; numbers also in `reports/nn_sigma8/report.md`, last section):**
+
+- *Three broad windows on the whole sky*: `prodh/sky/` (links to the tiles, star map and lensing masks of `prod`),
+  spectra `spectra_prodh_sky.npz`, `spectra_prodh_skyout.npz`. Detection against lensing (k < 0.15 h/Mpc, ACT +
+  Planck outside ACT): 66, 44, 11 sigma (z0 = 1.5, 2.0, 2.5); outside DESI 48, 32, 5. Not used in any fit.
+- *Omega_m and sigma_8 together* (`spherexpump/nn/s8om.py`, windows 0.3 to 1.0, penalised maps, whole sky, 300
+  kernel realisations): auto-spectrum normalisation sigma_8 = 0.781 (0.752 to 0.819), Omega_m = 0.321 +- 0.007,
+  chi2 262 / 216; DESI normalisation 0.841 (0.791 to 0.892), 0.331 +- 0.018, chi2 168 / 154. With the measurement
+  covariance alone 0.762 and 0.899. `reports/nn_sigma8/data/s8om/`.
+- *Maps against their own targets* (`spectra.py --target 1`, `spectra_prod_all_tgt.npz`, `scripts/paper/fig_rho.py`):
+  cross-spectrum = geometric mean of the autos to a few % (ratio 1.00 to 1.07 for z0 = 0.3 to 1.0). **The target
+  auto-spectrum is 1.19, 1.33, 1.35, 1.25, 1.22, 1.14, 1.06, 1.01 times the unit-bias prediction** (z0 = 0.3 to
+  1.0; 1.4 to 1.7 in the lowest band), while target x lensing agrees with unit bias (0.97 to 1.05 for z0 >= 0.4).
+  The targets alone give sigma_8 = 0.71 to 0.81 by the auto-spectrum route: the low sigma_8 is in the DESI targets
+  and the model of them, not made by the network. Not understood; this is the next thing to look at (DESI only:
+  narrow-slice biases against wide windows, large-scale systematics, estimator of bias.py against NaMaster).
+
+**Where the work stood before the paper:**
 
 - *sigma_8 from the ten narrow maps (z0 = 0.1 to 1.0)*: done on the training area, the held-out area (released by
   the user on 2026-12-02), all three areas, the whole sky and the sky outside DESI, with the deep fields cut out of
@@ -30,9 +58,7 @@ user: "In flight" part of `NN_TODO.md` (third round).
 
 **Not done, and not asked for yet** (candidates for the next step; ask the user):
 
-- whole-sky maps and sigma_8 for the three new windows (the chain is the one of the narrow maps: `scripts/nn_sky.sh`
-  with `NAME=prodh Z0=1.5,2.0,2.5`, `scripts/nn_spectra.sh`, `sigma8.py`; `sky/` of `prod` would have to be linked
-  or prepared for `prodh`, and the response taken from validation + held-out);
+- sigma_8 for the three new windows: not wanted (user, 2026-12-03); the whole-sky maps and spectra exist;
 - the poor chi2 of the whole-sky fits at z0 = 0.8 to 1.0 (61 to 64 for 36 to 39 data; not from the deep fields);
 - a mask of anomalous patches outside the DESI footprint (the list exists only inside);
 - the high point at z = 2.5 in the response of the z0 = 2.5 maps;
@@ -40,7 +66,7 @@ user: "In flight" part of `NN_TODO.md` (third round).
   parked by the user on 2026-12-01.
 
 **Data that is not in git** (copy back to rerun the local fits): `$PROJ_DIR/SphereXPump_data/nn_prod/spectra/`
-(`spectra_prod_<area>.npz` and `..._<area>_ft2.npz` -> `reports/nn_sigma8/data/`), `.../nn_prod/spectra_nocut/`,
+(`spectra_prod_<area>.npz`, `..._<area>_ft2.npz` and `spectra_prod_all_tgt.npz` -> `reports/nn_sigma8/data/`; `.../nn_prodh/spectra/` the same for `spectra_prodh_sky.npz` and `_skyout.npz`; `.../nn_prodh/lowres_256.npz` -> `lowres_256_prodh.npz`), `.../nn_prod/spectra_nocut/`,
 `.../nn_prod/xkern_all/` (-> `reports/nn_sigma8/data/xkern_all/`, and the ten narrow files also ->
 `reports/nn_prod/data/xkern_h/`), `.../nn_prod/xkern_ft2/` (-> `reports/nn_sigma8/data/xkern_ft2/`),
 `.../nn_prodh/runs/xkern35/` (-> `reports/nn_prod/data/xkern_h/`), `.../nn_prod/lowres_256.npz`. Runs and targets
