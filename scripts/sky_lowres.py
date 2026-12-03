@@ -6,7 +6,7 @@ Per map: the mean over the valid NSIDE-2048 blocks of every NSIDE-<nside> pixel 
 fraction of valid blocks, the mean number of exposures, log10 stellar density, E(B-V), and the area of every pixel:
 0 no data, 1 training, 2 validation, 3 held-out (majority of the blocks of the set in the pixel), 4 outside the
 footprint of the set; `cut` marks the pixels outside the stellar density and reddening of the training set (the cut
-of spectra.py). Everything NESTED, equatorial. Writes <set>/sky/lowres_<nside>.npz."""
+of spectra.py); `kmask_act_dr6`, `kmask_planck_pr4`: fraction of the pixel inside the lensing masks. Everything NESTED, equatorial. Writes <set>/sky/lowres_<nside>.npz."""
 import argparse
 import os
 import sys
@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from spherexpump.nn import common as N  # noqa: E402
+from spherexpump.nn import kappa as KP  # noqa: E402
 from spherexpump.nn.sky import sky_dir  # noqa: E402
 from spherexpump.nn.spectra import sfd_ebv  # noqa: E402
 
@@ -53,6 +54,9 @@ area = np.where(cnt > 0, 4, 0)
 area[votes.sum(1) > 0] = 1 + votes.argmax(1)[votes.sum(1) > 0]
 area[cnt == 0] = 0
 out["area"] = area.astype(np.uint8)
+for src in ("act_dr6", "planck_pr4"):                       # fraction of the pixel inside the lensing mask used by spectra.py
+    km = np.load(os.path.join(KP.kdir(src), "mask.npy")) > KP.MASK_THR[src]
+    out[f"kmask_{src}"] = km.reshape(npix, k).mean(1).astype(np.float32)
 names = []
 for r in a.runs.split(","):
     for z in a.z0.split(","):
