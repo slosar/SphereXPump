@@ -95,12 +95,79 @@ Still open:
 - Shuffled-tiles null, redshift kernel and lensing for the chosen configuration and for the
   two new targets.
 
-## In flight (updated 2026-12-03: nothing is running)
+## Median comparison and response refit (2026-12-05)
 
-Recovery notes: `docs/NN_STATE.md`, section 0.
+The pilot compared median subtraction with retaining the local median at z0=0.6 and 1.5. Both inputs use
+the production sigma.npz, mask, seed, architecture, split and targets. Only the 64×64
+median subtraction changes. Controls are the existing prod and prodh maps. The new
+scratch sets are medianoff_jhzbW6 and medianoffh_jhzbW6. No other window is being retrained.
 
-**Parked, to come back to (user, 2026-12-03):** the factor f on the BGS and LRG slices and the second
-normalisation. f stays in the paper for now. Argument, numbers and four ways to settle it: `docs/NN_F_FACTOR.md`.
+The isolated NERSC code, logs, band powers and fits for this experiment are in
+`$SCRATCH/spherex_issues_jhzbW6`. The no-median cache completed in job 62715109.
+The jobs below have afterok dependencies from left to right within each analysis branch.
+
+| window | initial training | fine-tuning, both penalties | leakage evaluation | paired validation comparison | slice bands and spline fit |
+|---|---:|---:|---:|---:|---:|
+| 0.6 | 62715110 | 62715122 | 62715123 | 62715260 | 62715151, 62715227 |
+| 1.5 | 62715111 | 62715124 | 62715126 | 62715261 | 62715153, 62715228 |
+
+The paired scores and their delete-one errors go to `comparisons/comparison_z0600.json`
+and `comparisons/comparison_z1500.json`. The per-band validation scores, off-window
+correlations and penalties go to each set's `runs/bandeval_<ztag>_prod.json`. The
+filtered controls use the same evaluation (locally in `reports/nn_prod/data/bandeval{,_h}`).
+The training jobs must finish all three scheduled stages for a matched comparison.
+
+The new band-power fit uses `nn.slice_bands` followed by `nn.spline_response`. On the
+existing penalised narrow maps, 32 sky deletions give a shared magnification coefficient
+of -1.359 ± 0.250. `reports/nn_sigma8/data/spline/fit_prod.npz` contains the signed
+nodes, white levels, normalised curves, delete-one samples and full node covariance.
+The broad-map fit is conditional on the narrow-map magnification calibration. The
+whole-sky statistical jackknife (62715170) feeds the separate fixed-area response
+refits (62715229), with output `spline_sigma8.npz` in the isolated directory.
+These are per-window fits at fixed Omega_m. The earlier joint Omega_m contour and all
+figures using the earlier kernels must be revisited after the production-map decision.
+
+The fixed-area component is available locally in
+`reports/nn_sigma8/data/spline/sigma8_response_only.npz` (1,000 draws, seed 1).
+For z0=0.6 the central fit is 0.696, the scatter 0.502 and the 16th/84th
+percentiles 0.721 and 1.228. For z0=0.3 the corresponding values are 1.107,
+4.361, 0.848 and 6.096. Several windows have long response tails. The precision
+of the older joint contour cannot be carried over to this calibration.
+The paired test report and plot are produced by job 62715363, after both
+evaluations and both direct response fits complete.
+
+### No-median pilot status (2026-12-06)
+
+- At `z0=0.6`, training, both fine-tunes, paired validation and the pilot spline fit completed. Retaining the local median lowered the penalised map's validation correlation from 0.7859 to 0.7515 (paired change −0.0344 ± 0.0055). The unpenalised change was −0.0250 ± 0.0037. Both use seed 0. The comparison and fit are in `reports/nn_sigma8/data/spline/median_comparison/`.
+- At `z0=1.5`, initial training completed and saved the map and weights. Fine-tuning job 62715124 logged a non-finite gradient during the unpenalised stage and reached its time limit. That stage saved only its configuration. The penalised stage did not run. Slurm cancelled the dependent evaluation, paired comparison, slice measurement, response fit and combined report. The production decision on 2026-12-06 was to keep local median subtraction and the common per-wavelength scale for all target maps.
+
+### Adopted Gaussian response fit and selection (2026-12-06)
+
+1. For each map, fit the full-footprint map × DESI slice band powers jointly with the full NaMaster Gaussian covariance in the fitted bins, including cross-slice and cross-band terms. Start with one Gaussian. Each component shares a center and width between the response and correlated white cross-power, with a separate signed peak amplitude for each. Keep the existing magnification calibration and Gaussian width bounds, $0.04(1+z_c) ≤ σ_z ≤ 4$.
+   Apply the 50% response-fraction prior in the last fitted multipole band of the DESI slice matched to the target redshift. Project the summed response (including the QSO magnification term) and the correlated white cross-power through the actual band window. Require a positive model total and a response fraction of at least one half in the undeleted fit and all 32 deletion fits. All tracer slices retain the common comoving cutoff of 0.15 h/Mpc.
+2. Obtain parameter errors by refitting all 32 delete-one-region spectra. Use the same full-footprint covariance for every deletion and each deletion's own band-power windows. Initialize each refit at the full-footprint solution for that component count. Match component labels to that solution so component 1 follows the main peak. Quote the full-footprint estimates and the delete-one jackknife errors.
+3. Add a second Gaussian, jointly refit all components and repeat the jackknife. Retain the added component only when its full-footprint response amplitude satisfies `abs(A_response) >= 2 * SE_JK(A_response)`. If it passes, try a third, and continue by the same rule. At the first failure, keep the previous model. Record χ² and its improvement as diagnostics. Model selection uses the response-amplitude test.
+
+For the production `z0=0.5` map the second response amplitude is −0.00276 ± 0.01091 (0.25σ), so adopt one Gaussian, centered at 0.4916 ± 0.0025 with width 0.0911 ± 0.0028. The two-component χ² improvement was 35.35. The per-deletion fits and parameter covariances are in `reports/nn_sigma8/data/jackknife_shared_gaussian_namaster_z0500.json`.
+
+Before imposing the matched-band fraction prior, the [13-map selection report](reports/nn_sigma8/gaussian_selection.md) records the median-subtracted production refits. Two Gaussians pass at z0=0.9 and 1.0. The other eleven maps retain the one-Gaussian baseline. At z0=2.5 the baseline response is consistent with zero.
+
+With the 50% prior, the [constrained 13-map report](reports/nn_sigma8/gaussian_selection_frac50.md) supersedes those counts. The retained order rises to two at z0=2.0 and three at z0=2.5. The selected fits at z0=0.7, 1.5, 2.0 and 2.5 reach the prior boundary in all 32 jackknives.
+
+Recovery notes for the original production sets are in `docs/NN_STATE.md`, section 0.
+
+### Response fits redone with a model-spectra covariance (2026-12-08, done)
+
+Decisions of the user, 2026-12-08: covariance from fitted theory spectra, literature magnification for BGS, LRG
+and quasars, results with and without the 50% prior side by side, all downstream fits rerun, paper brought in
+line. All of it is done; **nothing is running or queued**, the paper is pushed to Overleaf and the repository work is committed on the branch
+`response-fit-model-covariance` (not pushed to GitHub). Numbers, locations, job numbers, commands and open items: `NG_response_fits.md`.
+
+Paper (`Paper/main.tex`, 27 pages): section 3.3 and the appendix rewritten (Gaussian sums, joint fit, model
+covariance, selection, magnification); section 3.5, results, lensing section, abstract, introduction and
+conclusions updated; figures `response_kernels.pdf` and `response_slices.pdf` (`scripts/paper/fig_response.py`)
+replace `kernels.pdf` and `kernels_areas.pdf`; references 2512.17865, 2506.21677, 2109.07071,
+1994NIMPA.346..306D added with adstex.
 
 **Paper, sixth pass, 2026-12-03:** second normalisation (kernel amplitude from DESI) removed from the text of the
 paper at the user's decision; pushed to Overleaf (749522a). Text only, no figure or code change.

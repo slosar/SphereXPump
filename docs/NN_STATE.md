@@ -6,6 +6,11 @@ state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
 ## 0. Start here (state on 2026-12-03)
 
+**Update 2026-12-08: the redshift kernels are now Gaussian sums fitted with a model-spectra covariance, and all
+sigma_8 results and the paper were redone with them. Start with `NG_response_fits.md` in the repository root;
+the text below describes the state before that and is kept as history. Nothing is running or queued; the work of
+2026-12-05 to 2026-12-08 is committed on the branch `response-fit-model-covariance`.**
+
 **Nothing is running or queued on NERSC, and nothing local.** Everything is committed and pushed (`origin` and
 `nersc`), and the checkout on NERSC is at the head of `main`. History with all numbers and the decisions of the
 user: "In flight" part of `NN_TODO.md`.

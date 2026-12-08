@@ -37,9 +37,19 @@ Built by `scripts/nn_prep.sh` (2 CPU nodes, 4 min). Stages of `spherexpump.cli`:
   (45 per deg²), chi = 1,316 Mpc/h, lmax = 526.
 - **Split.** NSIDE-8 cells (54 deg²) are drawn at random (seed 1): test until it has 20% of
   the blocks, then validation 10%, the rest training. Result: 70.3 / 10.0 / 19.7%.
-- **Background.** Per channel, the median of the valid, non-outlier pixels in each aligned
-  64 x 64 image block (NSIDE-256 cell, 13.7'). This removes the zodiacal light, and with it
-  all diffuse emission on scales above 14'.
+- **Brightness inputs.** In the production cache each channel loses its median in
+  each aligned 64 × 64 cell (13.7 arcmin). Adding a constant to the cell leaves
+  the residuals identical. Diffuse extragalactic structure and zodiacal emission
+  both lose their cell offsets. Spatial variations in the abundance of compact
+  sources still produce large-scale fluctuations in the output map.
+  With `nn-sigma --input-mode brightness` on a new set, the model receives the
+  calibrated surface brightness before median subtraction. Both modes use the
+  same validity rule (at least 400 usable pixels per cell and channel), and divide
+  by one survey-wide constant per channel. This scale is 1.4826 times the median
+  absolute residual in a tile, then the median over 64 tiles. The estimate includes
+  sky fluctuations as well as instrumental noise. It preserves brightness ratios
+  within each wavelength channel before the asinh compression. Whole-sky inference
+  reads the input mode from `cache.json`. Earlier caches use the production mode.
 - **Flags.** The cache keeps one "outlier" bit: OUTLIER (bit 19) or bit 1, the only flags
   besides SOURCE that occur on pixels with data (the others only occur where NHITS = 0).
   SOURCE (bit 21) is not stored. Neither OUTLIER nor SOURCE may be fed to a network that is

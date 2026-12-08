@@ -1,0 +1,107 @@
+{
+ "spectra": "reports/nn_sigma8/data/spectra_prod_sky.npz",
+ "response_area": "all",
+ "windows": [
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  0.9,
+  1.0
+ ],
+ "kmax": 0.15,
+ "cut": 0,
+ "nreal": 300,
+ "sigma8_fid": 0.8138037476423746,
+ "omegam_fid": 0.31307522496662893,
+ "datasets": [
+  "act",
+  "planck_noact"
+ ],
+ "runs": {
+  "lam3ft_s0": {
+   "ndata_auto": 234,
+   "npar_auto": 18,
+   "ndata_desi": 156,
+   "npar_desi": 2,
+   "auto_data": {
+    "omegam": 0.3172875,
+    "sigma8": 0.77,
+    "chi2": 259.0627237122942,
+    "omegam_interval": [
+     0.30981250000000005,
+     0.32482750000000005
+    ],
+    "sigma8_interval": [
+     0.7525,
+     0.7883
+    ],
+    "sigma8_at_fid_omegam": [
+     0.7755,
+     0.7616,
+     0.7895
+    ],
+    "chi2_at_fid": 267.03749148194777
+   },
+   "desi_data": {
+    "omegam": 0.306725,
+    "sigma8": 0.688,
+    "chi2": 219.88911372662673,
+    "omegam_interval": [
+     0.2939525,
+     0.32014750000000003
+    ],
+    "sigma8_interval": [
+     0.6728,
+     0.7027
+    ],
+    "sigma8_at_fid_omegam": [
+     0.6839999999999999,
+     0.6711,
+     0.6968
+    ],
+    "chi2_at_fid": 321.2314945768765
+   },
+   "auto": {
+    "omegam": 0.3172875,
+    "sigma8": 0.7715,
+    "chi2": 256.15943984306466,
+    "omegam_interval": [
+     0.3097475,
+     0.32469750000000003
+    ],
+    "sigma8_interval": [
+     0.7528,
+     0.7899
+    ],
+    "sigma8_at_fid_omegam": [
+     0.7767,
+     0.7614,
+     0.7921
+    ],
+    "chi2_at_fid": 262.3096838750633
+   },
+   "desi": {
+    "omegam": 0.328175,
+    "sigma8": 0.654,
+    "chi2": 167.8678696257584,
+    "omegam_interval": [
+     0.31283500000000003,
+     0.3445225
+    ],
+    "sigma8_interval": [
+     0.6238,
+     0.6846
+    ],
+    "sigma8_at_fid_omegam": [
+     0.6678,
+     0.6409,
+     0.6948
+    ],
+    "chi2_at_fid": 198.05198358603357
+   }
+  }
+ }
+}
