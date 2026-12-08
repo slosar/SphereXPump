@@ -1,6 +1,6 @@
 # Gaussian fits to the DESI redshift response
 
-**State, 2026-12-08.** The fits were redone with a covariance made from fitted model spectra, literature magnification for all three tracers, and with and without the 50% response-fraction prior. All downstream fits (sigma_8 per window, Omega_m and sigma_8 jointly, the paper figures) were rerun with the new kernels and the paper text was brought in line. The user confirmed the choices on 2026-12-08 ("Yes to all"): the paper is pushed to Overleaf (commit 66ae77e) and this work is committed on the branch `response-fit-model-covariance`, which is not pushed to GitHub.
+**State, 2026-12-08.** The fits were redone with a covariance made from fitted model spectra, literature magnification for all three tracers, and with and without the 50% response-fraction prior. All downstream fits (sigma_8 per window, Omega_m and sigma_8 jointly, the paper figures) were rerun with the new kernels and the paper text was brought in line. The user confirmed the choices on 2026-12-08 ("Yes to all"): the paper is pushed to Overleaf (66ae77e, then 6ef1afd) and this work is on the branch `response-fit-model-covariance`, pushed to GitHub and not merged into main.
 
 ## What was wrong on 2026-12-06 and why
 
@@ -45,6 +45,24 @@ Data over model at the matched slice is 0.98 to 1.04 for z0 = 0.2 to 2.0 (0.89 a
 - sigma_8 per window, statistical error from 32 sky deletions and response error from kernel draws: 0.63 ± 0.23, 0.87 ± 0.08, 0.70 ± 0.05, 0.67 ± 0.04, 0.72 ± 0.04, 0.73 ± 0.03, 0.76 ± 0.02, 0.81 ± 0.02, 0.81 ± 0.04, 0.80 ± 0.02 for z0 = 0.1 to 1.0. Mean over 0.3 to 1.0 with the covariance between windows: **0.773 ± 0.016** (statistical 0.015, response 0.007). Before, with the spline kernels, the response term was 0.3 to 6 per window.
 - Joint fit of the eight windows: **sigma_8 = 0.771 ± 0.019, Omega_m = 0.317 ± 0.008**, χ² 256 for 216; the fiducial point is at Δχ² = 6.2 (was inside 68%). With the data covariance alone the sigma_8 error is 0.018.
 - The response error is small because the kernel is a few Gaussians. This is a model assumption and is said so in the paper.
+
+## Effective density of sources (2026-12-08)
+
+`scripts/effective_density.py` writes `reports/nn_sigma8/effective_density.png` and `data/effective_density.json`. Definition: n_eff = b² / N for unit bias. N is the white part of the whole-sky auto-spectrum of the map (fit of `sigma8.py` on k < 0.15 h/Mpc). The bias is the amplitude of the CMB lensing cross-spectrum at the fiducial cosmology with the fitted kernel shape (user, 2026-12-08: the bias trusted most). Per arcmin²:
+
+| z0 | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 1.0 | 1.5 | 2.0 | 2.5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| lensing bias | 0.03 | 0.22 | 0.39 | 0.12 | 0.16 | 0.18 | 0.19 | 0.31 | 0.48 | 0.45 | 1.75 | 0.36 | 0.04 |
+| error | 0.03 | 0.14 | 0.41 | 0.03 | 0.03 | 0.03 | 0.02 | 0.03 | 0.04 | 0.04 | 0.08 | 0.02 | 0.01 |
+| bias from the DESI response | 0.07 | 0.28 | 0.65 | 0.24 | 0.29 | 0.31 | 0.28 | 0.43 | 0.65 | 0.54 | 2.04 | 0.36 | 0.03 |
+| bias from the map clustering | 0.05 | 0.19 | 0.51 | 0.18 | 0.20 | 0.23 | 0.22 | 0.32 | 0.47 | 0.47 | 1.98 | 0.69 | 0.72 |
+
+- For z0 ≤ 0.3 the white part is not measured on the linear bands (one to five bands; the value is the prior between zero and the level at ℓ > 900).
+- The noise must come from the map auto-spectrum (user, 2026-12-08). The white cross-power with DESI gives only the noise shared with the DESI galaxies, scaled by their bias and weight; that estimate is in the JSON only.
+- Totals with the lensing bias, best combination with non-negative weights and white parts correlated as the spectra at ℓ > 900 (neighbours 0.43 to 0.69): z0 ≤ 1: 1.2 (draws 1.1 to 2.0; sum of the windows 2.5; 0.8 if all power at ℓ > 900 is counted as noise). z0 > 1: 1.75, which is the z0 = 1.5 map alone (sum 2.15).
+- Effective number on the 25,085 deg² of sky used: 1.1e8 (z0 ≤ 1) + 1.6e8 (z0 > 1) = 2.7e8 unit-bias sources; the sum assumes no white power shared between the two groups (their cross-spectra are not measured).
+- Paper: subsection "Effective number of sources" at the end of the lensing section, figure `Paper/figures/neff.pdf` (same script; lensing bias and map-clustering bias only). The slice figure now precedes the kernel figure and shows the broad windows on the whole DESI overlap in grey (`cov_full`). Pushed to Overleaf (6ef1afd).
+- Above z = 1 the lensing bias agrees with the DESI response (0.046, 0.025, 0.006 against 0.050, 0.025, 0.006); the clustering of the map spectrum at z0 = 2.0 and 2.5 gives 0.034 and 0.027.
 
 ## Where things are
 

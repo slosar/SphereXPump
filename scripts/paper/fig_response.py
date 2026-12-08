@@ -69,6 +69,9 @@ def kernels():
     C.save(fig, "response_kernels.pdf")
 
 
+GREY = "#a9a8a3"
+
+
 def slices():
     th = Theory(nonlinear=False)
     fig, axs = layout(own_y=True)
@@ -102,12 +105,26 @@ def slices():
                 resid.extend(observed[j][sel] - pred)
             chi2 = float(np.array(resid) @ np.linalg.solve(cov, np.array(resid)))
             assert abs(chi2 - t["chi2"]) < 1e-5 * t["chi2"], (chi2, t["chi2"])
-            rows.append((z0, nodes, tracer, 1e7 * np.array(mean), 1e7 * np.array(err), 1e7 * np.array(model)))
-    for ax, (z0, nodes, tracer, mean, err, model) in zip(axs, rows):
+            other = None
+            if name == "bands_prodh":
+                # the same means on the whole DESI overlap (training area included), which the fit does not use
+                with np.load(os.path.join(C.RF, "cov_full", fit["covariance"])) as B:
+                    assert np.array_equal(B["z"], nodes)
+                    om, oe = [], []
+                    for j in range(len(nodes)):
+                        idx = np.flatnonzero(B["fit_slice"] == j)
+                        wt = modes[B["fit_band"][idx]] / modes[B["fit_band"][idx]].sum()
+                        om.append(wt @ B["observed"][idx]); oe.append(np.sqrt(wt @ B["cov"][np.ix_(idx, idx)] @ wt))
+                other = (1e7 * np.array(om), 1e7 * np.array(oe))
+            rows.append((z0, nodes, tracer, 1e7 * np.array(mean), 1e7 * np.array(err), 1e7 * np.array(model), other))
+    for ax, (z0, nodes, tracer, mean, err, model, other) in zip(axs, rows):
         ax.axhline(0, color=C.INK2, lw=0.5, zorder=1)
         ax.plot(nodes, model, color=C.ORANGE, lw=1.0, zorder=3)
         for tr, (mk, _) in MARK.items():
             s = tracer == tr
+            if other is not None:
+                ax.errorbar(nodes[s] + 0.035, other[0][s], other[1][s], ls="none", marker=mk, ms=2.1, mfc=GREY, mec=GREY, mew=0.4,
+                            ecolor=GREY, elinewidth=0.5, zorder=2)
             ax.errorbar(nodes[s], mean[s], err[s], ls="none", marker=mk, ms=2.3, mfc="white", mec=C.INK, mew=0.5, ecolor=C.INK,
                         elinewidth=0.5, zorder=4)
         # Resolve the slices far from the window, where the signal is magnification.
@@ -124,8 +141,9 @@ def slices():
         print(f"  z0 = {z0:.1f}: data / model at the matched slice {float(mean[near][0] / model[near][0]):.3f}, pull {float((mean[near][0] - model[near][0]) / err[near][0]):+.2f}; "
               f"mean pull of the slices beyond z0 + 0.55: {np.mean(((mean - model) / err)[nodes > z0 + 0.55]):+.2f}")
     h = [plt.Line2D([], [], color=C.INK, ls="none", marker=mk, ms=3, mfc="white", mew=0.6, label=lab) for mk, lab in MARK.values()]
-    h += [plt.Line2D([], [], color=C.ORANGE, lw=1.0, label="model: clustering, white part and magnification")]
-    fig.legend(handles=h, loc="lower center", ncol=4, bbox_to_anchor=(0.53, 0.0), handlelength=2.2, columnspacing=1.4)
+    h += [plt.Line2D([], [], color=C.ORANGE, lw=1.0, label="model"),
+          plt.Line2D([], [], color=GREY, ls="none", marker="o", ms=2.6, label="whole DESI overlap (not fitted)")]
+    fig.legend(handles=h, loc="lower center", ncol=5, bbox_to_anchor=(0.53, 0.0), handlelength=2.2, columnspacing=1.4)
     fig.text(0.53, 0.062, "redshift of the DESI slice", ha="center")
     fig.text(0.004, 0.55, r"$10^7\,\overline{C}^{\,mj}$ (mean over the fitted bands)", rotation=90, va="center")
     C.save(fig, "response_slices.pdf")

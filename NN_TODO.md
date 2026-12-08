@@ -161,7 +161,7 @@ Recovery notes for the original production sets are in `docs/NN_STATE.md`, secti
 Decisions of the user, 2026-12-08: covariance from fitted theory spectra, literature magnification for BGS, LRG
 and quasars, results with and without the 50% prior side by side, all downstream fits rerun, paper brought in
 line. All of it is done; **nothing is running or queued**, the paper is pushed to Overleaf and the repository work is committed on the branch
-`response-fit-model-covariance` (not pushed to GitHub). Numbers, locations, job numbers, commands and open items: `NG_response_fits.md`.
+`response-fit-model-covariance` (pushed to GitHub, not merged into main). Numbers, locations, job numbers, commands and open items: `NG_response_fits.md`.
 
 Paper (`Paper/main.tex`, 27 pages): section 3.3 and the appendix rewritten (Gaussian sums, joint fit, model
 covariance, selection, magnification); section 3.5, results, lensing section, abstract, introduction and
