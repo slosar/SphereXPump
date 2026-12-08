@@ -218,6 +218,17 @@ def run(a):
         say(f"blocks with a mean number of exposures of {a.nhits_max:g} or more, left out: {int((ok & deep).sum())} "
             f"({(ok & deep).sum() * hp.nside2pixarea(N.NSIDE_MAP, degrees=True):.0f} deg2)")
         ok &= ~deep
+    if a.jk_count:
+        if not 0 <= a.jk_delete < a.jk_count or a.jk_count < 2:
+            raise ValueError("specify a valid --jk-delete region and --jk-count >= 2")
+        # Equal numbers of accepted native pixels in contiguous runs of NESTED order.
+        rows = np.flatnonzero(ok)
+        if np.any(np.diff(b[rows]) < 0):
+            rows = rows[np.argsort(b[rows])]
+        lo, hi = len(rows) * a.jk_delete // a.jk_count, len(rows) * (a.jk_delete + 1) // a.jk_count
+        ok[rows[lo:hi]] = False
+    elif a.jk_delete != -1:
+        raise ValueError("--jk-delete requires --jk-count")
     G = Grid(b, ok)
     M = G.cover
     area = hp.nside2pixarea(NSIDE, degrees=True)
@@ -519,7 +530,7 @@ def run(a):
         for c in KCONF:
             out[f"cl_kt_{c}"], out[f"cov_kt_{c}"] = ckt[c], cov_kt[c]
     os.makedirs(a.out, exist_ok=True)
-    f = os.path.join(a.out, f"spectra_{a.name}{a.tag}.npz")
+    f = os.path.join(a.out, f"spectra_{a.name}{a.tag}" + (f"_jk{a.jk_delete:03d}of{a.jk_count:03d}" if a.jk_count else "") + ".npz")
     np.savez(f, meta=json.dumps(dict(vars(a), code=N.code_version(), nsim={s: len(v) for s, v in ids.items()})), **out)
     say(f"wrote {f}")
 
@@ -539,6 +550,8 @@ def main():
     ap.add_argument("--nsim", type=int, default=100, help="simulation pairs per lensing map (transfer function, scatter)")
     ap.add_argument("--skip", default="", help="templates left out of the deprojection, e.g. zodi,ebv")
     ap.add_argument("--dbias", type=int, default=1, help="0: no deprojection bias")
+    ap.add_argument("--jk-count", type=int, default=0, help="number of equal-area regions in the accepted footprint")
+    ap.add_argument("--jk-delete", type=int, default=-1, help="omit this region before estimating the spectra and transfer")
     ap.add_argument("--target", type=int, default=0, help="1: also the DESI target of every window as a field (auto-spectrum without shot "
                     "noise, cross-spectrum with the map, covariance); block areas only")
     ap.add_argument("--cov", type=int, default=1, help="0: no Gaussian covariances")

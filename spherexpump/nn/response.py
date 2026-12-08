@@ -61,11 +61,11 @@ def jk_err(x):
 class Theory:
     """Background and matter power on a fine redshift grid."""
 
-    def __init__(self, cosmo=COSMO, zmax=3.6):
+    def __init__(self, cosmo=COSMO, zmax=3.6, nonlinear=True):
         import camb
         pars = camb.set_params(H0=cosmo["H0"], ombh2=cosmo["ombh2"], omch2=cosmo["omch2"], ns=cosmo["ns"], As=cosmo["As"], DoLensing=False)
         bg = camb.get_background(pars)
-        self.pk = camb.get_matter_power_interpolator(pars, zmax=zmax, kmax=20.0, nonlinear=True, hubble_units=False, k_hunit=False)
+        self.pk = camb.get_matter_power_interpolator(pars, zmax=zmax, kmax=20.0, nonlinear=nonlinear, hubble_units=False, k_hunit=False)
         self.dz = K.DZ_FINE
         self.z = np.arange(0.0, zmax, self.dz) + self.dz / 2
         self.chi = bg.comoving_radial_distance(self.z)                      # Mpc

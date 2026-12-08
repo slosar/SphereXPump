@@ -40,6 +40,7 @@ def main():
     ap.add_argument("--sigma-rel", type=float, default=0.06, help="nn-targets: sigma_z of the windows = this x (1 + z0)")
     ap.add_argument("--zmax", type=float, default=2.4, help="nn-targets: upper end of the redshift grid of the tracers")
     ap.add_argument("--sigma-abs", type=float, default=0.0, help="nn-targets: sigma_z of all windows, in place of --sigma-rel")
+    ap.add_argument("--input-mode", choices=["contrast", "brightness"], help="retain calibrated brightness or subtract cell medians; both use fixed channel scales")
     ap.add_argument("--flag-mask", type=int, default=None, help="nn-sigma, nn-cache: FLAGS bits of the SPHEREx pipeline left out of "
                     "background and noise (a new set: 0 if not given; an existing set keeps its own, see nn/cache.py)")
     a = ap.parse_args()
@@ -81,7 +82,7 @@ def main():
         aux.run(a.name, [float(z) for z in a.z0.split(",")], a.nproc)
     elif a.stage in ("nn-sigma", "nn-cache"):
         from .nn import cache
-        cache.run(a.name, a.nproc, _ints(a.tiles), sigma_only=(a.stage == "nn-sigma"), flag_mask=a.flag_mask)
+        cache.run(a.name, a.nproc, _ints(a.tiles), sigma_only=(a.stage == "nn-sigma"), flag_mask=a.flag_mask, input_mode=a.input_mode)
     elif a.stage == "nn-collect":
         from .nn import cache
         cache.collect(a.name)

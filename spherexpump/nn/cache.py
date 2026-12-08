@@ -7,6 +7,8 @@ Per tile with blocks:
   stat/tile_NNNNN.npz  block-level summaries
 Blocks are in the order of blocks.npz; [8, 8] is (y, x) inside the aligned image block.
 
+With --input-mode brightness the numerator is I; the coverage cut and channel scales are identical.
+
 Background: per channel, the median over the valid pixels of each aligned 64 x 64 image block (an
 NSIDE-256 cell, 13.7 arcmin). sigma_channel: 1.4826 x MAD of the background-subtracted pixels,
 median over a sample of tiles (sigma.npz).
@@ -18,6 +20,7 @@ cache.json existed used N.FLAG_OUTLIER. New sets use 0 unless told otherwise: OU
 around the external reference catalogue (docs/NN.md) and the product should not depend on it."""
 import json
 import os
+import tempfile
 
 import fitsio
 import numpy as np
@@ -36,13 +39,18 @@ def _cells(x):
     return x.reshape(N.NCHAN, 8, 64, 8, 64).transpose(0, 1, 3, 2, 4).reshape(N.NCHAN, 64, 4096)
 
 
-def _load(tile):
+def _load(tile, measure_scatter=False):
     with fitsio.FITS(tile_path(tile)) as F:
         im = F["IMAGE"].read()
         nh = F["NHITS"].read()
         fl = F["FLAGS"].read()
     valid = np.isfinite(im) & (nh > 0)
     outl = (fl & _G["flag_mask"]) != 0
+    if _G["input_mode"] == "brightness" and not measure_scatter:
+        # Keep the production validity cut so the ablation changes flux alone.
+        usable = (valid & ~outl).reshape(N.NCHAN, 8, 64, 8, 64).sum(axis=(2, 4))
+        covered = (usable >= MIN_BG).repeat(64, axis=1).repeat(64, axis=2)
+        return im, nh, valid & covered, outl
     x = _cells(np.where(valid & ~outl, im, np.nan))
     n = np.isfinite(x).sum(-1)
     x = np.sort(x, axis=-1)                                   # NaN last
@@ -55,7 +63,7 @@ def _load(tile):
 
 
 def _sigma(tile):
-    d, nh, valid, outl = _load(tile)
+    d, nh, valid, outl = _load(tile, measure_scatter=True)
     x = np.where(valid & ~outl, d, np.nan).reshape(N.NCHAN, -1)
     return tile, 1.4826 * np.nanmedian(np.abs(x), axis=1), np.nanmedian(np.where(valid, nh, np.nan).reshape(N.NCHAN, -1), axis=1)
 
@@ -93,33 +101,47 @@ def _tile(tile):
     return tile
 
 
-def use_set(name, flag_mask=None):
+def use_set(name, flag_mask=None, input_mode=None):
     """Parameters of the cache of a set (cache.json), made on first use, and the flag mask every
     tile is then read with (_load). A set keeps the parameters it was started with: asking for
     another flag mask is an error, not a silent reuse of the files that exist."""
     out = N.root(name)
     fpar = os.path.join(out, "cache.json")
-    if os.path.exists(fpar):
-        par = json.load(open(fpar))
-    else:
-        old = os.path.exists(os.path.join(out, "sigma.npz"))        # made before cache.json existed
-        par = dict(product=N.PRODUCT, flag_mask=N.FLAG_OUTLIER if old else int(flag_mask or 0), min_bg=MIN_BG,
-                   nside_bg=N.NSIDE_BG, bad_channels=N.BAD_CHANNELS, code="before cache.json" if old else N.code_version())
+    if input_mode not in (None, "brightness", "contrast"):
+        raise ValueError(f"unknown input mode {input_mode!r}")
+    if not os.path.exists(fpar):
+        old = os.path.exists(os.path.join(out, "sigma.npz"))  # predates cache.json
+        par = dict(input_mode="contrast" if old else (input_mode or "contrast"),
+                   product=N.PRODUCT, flag_mask=N.FLAG_OUTLIER if old else int(flag_mask or 0),
+                   min_bg=MIN_BG, nside_bg=N.NSIDE_BG, bad_channels=N.BAD_CHANNELS,
+                   code="before cache.json" if old else N.code_version())
         os.makedirs(out, exist_ok=True)
-        tmp = f"{fpar}.{os.getpid()}.tmp"                         # several ranks may start at once
-        json.dump(par, open(tmp, "w"), indent=1)
-        os.replace(tmp, fpar)
+        with tempfile.NamedTemporaryFile(mode="w", dir=out, delete=False) as stream:
+            tmp = stream.name
+            json.dump(par, stream, indent=1)
+        try:
+            os.link(tmp, fpar)  # all ranks must honour the same first writer
+        except FileExistsError:
+            pass
+        finally:
+            os.unlink(tmp)
+    with open(fpar) as stream:
+        par = json.load(stream)
     if flag_mask is not None and int(flag_mask) != par["flag_mask"]:
         raise SystemExit(f"set {name} was made with flag mask {par['flag_mask']}, asked for {int(flag_mask)}: use another set name")
     if (par["product"], par["min_bg"], par["nside_bg"], list(par["bad_channels"])) != (N.PRODUCT, MIN_BG, N.NSIDE_BG, N.BAD_CHANNELS):
         raise SystemExit(f"set {name} was made with other constants ({par}): use another set name")
+    mode = par.get("input_mode", "contrast")
+    if mode not in ("contrast", "brightness") or input_mode not in (None, mode):
+        raise SystemExit(f"set {name} has input mode {mode}, requested {input_mode}: use another set name")
+    _G["input_mode"] = mode
     _G["flag_mask"] = par["flag_mask"]
     return par
 
 
-def run(name, nproc, tiles=None, nsample=64, sigma_only=False, flag_mask=None):
+def run(name, nproc, tiles=None, nsample=64, sigma_only=False, flag_mask=None, input_mode=None):
     out = N.root(name)
-    par = use_set(name, flag_mask)                             # before any pool is made: the workers inherit it
+    par = use_set(name, flag_mask, input_mode)  # forked workers inherit the input mode and flag mask
     log(f"set {name}: flag mask {par['flag_mask']}")
     for s in ("spec", "aux", "stat"):
         os.makedirs(os.path.join(out, s), exist_ok=True)
@@ -145,7 +167,7 @@ def run(name, nproc, tiles=None, nsample=64, sigma_only=False, flag_mask=None):
     if sigma_only:
         return
     sigma = np.load(fsig)["sigma"].astype(np.float32)
-    sigma[~(np.isfinite(sigma) & (sigma > 0))] = np.inf       # blank channels -> 0
+    sigma[~(np.isfinite(sigma) & (sigma > 0))] = np.inf
     _G.update(out=out, b=B["b"], blk_inv=blk_inv, good=good, sigma=sigma,
               lo=dict(zip(alltiles, B["tile_start"].tolist())),
               hi=dict(zip(alltiles, (B["tile_start"] + B["tile_nb"]).tolist())))

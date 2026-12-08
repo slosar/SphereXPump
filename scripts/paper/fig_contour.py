@@ -2,9 +2,9 @@
 
     python scripts/paper/fig_contour.py
 
-From reports/nn_sigma8/data/s8om/s8om_sky.npz and .json, made by
-    python -m spherexpump.nn.s8om reports/nn_sigma8/data/spectra_prod_sky.npz reports/nn_sigma8/data/xkern_all \
-        reports/nn_sigma8/data/s8om --nreal 300 --om 0.27 0.40 0.005 --s8 0.62 1.02 0.0125 --tag _sky
+From reports/nn_sigma8/data/gauss/s8om/s8om_sky.npz and .json, made by
+    python -m spherexpump.nn.s8om reports/nn_sigma8/data/spectra_prod_sky.npz reports/nn_sigma8/data/response_fit/noprior \
+        reports/nn_sigma8/data/gauss/s8om --gaussian --nreal 300 --om 0.27 0.40 0.005 --s8 0.62 1.02 0.0125 --tag _sky
 Contours of the profile chi2 at 2.30 and 6.18 above its minimum (68 and 95% for two parameters), every map
 normalised with its own auto-spectrum; the covariance holds the measurement covariance between windows and the
 uncertainty of the kernels. Thin dotted line: the measurement covariance alone. The second normalisation (kernel
@@ -21,8 +21,8 @@ RUN = C.RUNS[1][0]
 
 
 def main():
-    A = np.load(os.path.join(C.S8D, "s8om", "s8om_sky.npz"))
-    J = json.load(open(os.path.join(C.S8D, "s8om", "s8om_sky.json")))
+    A = np.load(os.path.join(C.S8G, "s8om", "s8om_sky.npz"))
+    J = json.load(open(os.path.join(C.S8G, "s8om", "s8om_sky.json")))
     om, s8 = A["om"], A["s8"]
     fig, ax = plt.subplots(figsize=(C.WIDTH * 0.62, 3.0), gridspec_kw=dict(left=0.14, right=0.985, top=0.975, bottom=0.14))
     for name, col, lab in (("auto", C.BLUE, "68 and 95%"), ("desi", C.ORANGE, None)):

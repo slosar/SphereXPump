@@ -18,3 +18,7 @@ reports/nn_sigma8/data/xkern_ft2/xkernel_fit_z*.npz
 # response fits of the new windows together with the ten narrow ones (27 MB; copies on NERSC project storage)
 reports/nn_prod/data/xkern_h/xkernel_fit_z*.npz
 reports/nn_sigma8/data/spectra_prodh_*.npz
+# response fits of 2026-12-08: band powers and covariances (about 400 MB; made on NERSC, see NG_response_fits.md)
+reports/nn_sigma8/data/response_fit/bands_*/
+reports/nn_sigma8/data/response_fit/cov*/
+reports/nn_sigma8/data/namaster_cov_z0500.npz

@@ -33,12 +33,11 @@ def detect(S, ir, iz, sel, cs=("act", "planck_noact")):
 
 
 def guide(SP, S, ir, iz, z0, bsel):
-    """Broad windows: the shape int R W_cmb w_l of the measured kernel R with one amplitude fitted to the lensing
-    cross-spectra (ACT + Planck outside ACT, Gaussian covariance). Returns the amplitude (no meaning: R of
-    response.py is not in the units of the map), its error, chi2, degrees of freedom, and the curve on the Planck mask."""
-    m = json.load(open(os.path.join(C.XKH, "response_all.json")))["maps"][f"{z0:.1f}"]
-    zk, R = np.array(m["z"]), np.array(m["R"])[m["runs"].index(RUN)]
-    r = np.interp(SP.th.z, np.r_[zk[0] - 0.05, zk, zk[-1] + 0.05], np.r_[0.0, R, 0.0], left=0.0, right=0.0)
+    """Broad windows: the shape int R W_cmb w_l of the fitted Gaussian kernel R (no prior) with one amplitude fitted
+    to the lensing cross-spectra (ACT + Planck outside ACT, Gaussian covariance). Returns the amplitude, its error,
+    chi2, degrees of freedom, and the curve on the Planck mask."""
+    fit = json.load(open(os.path.join(C.RF, "noprior", f"z{round(1000 * z0):04d}.json")))
+    r = curve(SP.th.z, np.array(fit["trials"][fit["retained"] - 1]["full"]))
     num = den = 0.0
     for c in ("act", "planck_noact"):
         t, ic = (SP.op_km[c] @ r)[bsel], np.linalg.inv(S[f"cov_km_{c}"][ir, iz][np.ix_(bsel, bsel)].astype(float))
@@ -51,11 +50,13 @@ def guide(SP, S, ir, iz, z0, bsel):
 
 def main():
     from spherexpump.nn import sigma8 as S8
+    global curve
+    from spherexpump.nn.gaussian_kernels import curve
     th = S8.Theory()
     SPH = S8.Spectra(os.path.join(C.S8D, "spectra_prodh_sky.npz"), th, 0.15)
     gd = {}
     SN, SH = np.load(os.path.join(C.S8D, "spectra_prod_sky.npz")), np.load(os.path.join(C.S8D, "spectra_prodh_sky.npz"))
-    J, A = json.load(open(os.path.join(C.S8D, "sigma8_sky.json"))), np.load(os.path.join(C.S8D, "sigma8_sky.npz"))
+    J, A = json.load(open(os.path.join(C.S8G, "sigma8_sky.json"))), np.load(os.path.join(C.S8G, "sigma8_sky.npz"))
     fig, axs = layout(own_y=True)
     rows = []
     for i, z0 in enumerate(C.NARROW + C.BROAD):

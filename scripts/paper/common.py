@@ -16,6 +16,8 @@ sys.path.insert(0, ROOT)                                # for spherexpump
 OUT = os.path.join(ROOT, "Paper", "figures")
 XKH = os.path.join(ROOT, "reports", "nn_prod", "data", "xkern_h")
 S8D = os.path.join(ROOT, "reports", "nn_sigma8", "data")
+RF = os.path.join(S8D, "response_fit")                  # Gaussian response fits: bands, covariances, fits without and with the prior
+S8G = os.path.join(S8D, "gauss")                        # sigma_8 products made with the Gaussian kernels
 WIDTH = 6.3                                             # inches: text width of the JCAP style
 BLUE, ORANGE, GREEN, YELLOW, PINK, VIOLET = "#2a78d6", "#eb6834", "#1baf7a", "#f2a600", "#ee7fac", "#6a4ce2"
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#dddcd7"

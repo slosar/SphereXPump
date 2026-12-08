@@ -55,3 +55,30 @@ def test_names_and_shuffle():
     assert (relb[src[ok]] == relb[ok]).all()                             # same place inside the source tile
     tile_of = np.repeat(np.arange(len(tnb)), tnb)
     assert (tile_of[src[ok]] == src_tile[tile_of[ok]]).all()
+
+
+def test_brightness_keeps_channel_scale_and_coverage(sets, monkeypatch, tmp_path):
+    import fitsio
+    monkeypatch.setattr(N, "NCHAN", 1)
+    image = np.full((1, 512, 512), 7.0, np.float32)
+    image[:, 128:, :] = 22.
+    hits = np.ones_like(image, dtype=np.int16)
+    hits[:, :64, :64] = 0
+    hits[:, :5, :64] = 1  # 320 samples is below the minimum for either input.
+    path = str(tmp_path / "cube.fits")
+    with fitsio.FITS(path, "rw") as f:
+        for name, data in [("IMAGE", image), ("NHITS", hits), ("FLAGS", hits*0)]:
+            f.write(data, extname=name)
+    monkeypatch.setattr(cache, "tile_path", lambda tile: path)
+    cache.use_set("base")
+    contrast, _, ok, _ = cache._load(0)
+    cache.use_set("raw", input_mode="brightness")
+    flux, _, ok_raw, _ = cache._load(0)
+    np.testing.assert_array_equal(ok_raw, ok)
+    assert not ok_raw[0, 0, 0]
+    np.testing.assert_array_equal(flux[ok], image[ok])
+    np.testing.assert_array_equal(contrast[ok], 0.)
+    centered, _, _, _ = cache._load(0, measure_scatter=True)
+    np.testing.assert_array_equal(centered[ok], contrast[ok])
+    with pytest.raises(SystemExit):
+        cache.use_set("raw", input_mode="contrast")

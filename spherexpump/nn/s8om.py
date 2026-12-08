@@ -177,7 +177,11 @@ def interval(x, c2, d=1.0):
 def run(a):
     th = S8.Theory()
     SP = S8.Spectra(a.spectra, th, a.kmax, 1)
-    RS = S8.Response(a.response, th, a.split)
+    if a.gaussian:
+        from .gaussian_kernels import GaussianResponse
+        RS = GaussianResponse(a.response, th)
+    else:
+        RS = S8.Response(a.response, th, a.split)
     zs = [z for z in SP.z0 if a.zmin - 1e-6 <= z <= a.zmax + 1e-6]
     oms, s8s = np.round(np.arange(a.om[0], a.om[1] + 1e-9, a.om[2]), 4), np.round(np.arange(a.s8[0], a.s8[1] + 1e-9, a.s8[2]), 4)
     lcut = np.clip(np.round(a.kmax * th.chi * th.h).astype(int), 46, int(SP.S["lmax"]))
@@ -283,6 +287,8 @@ def main():
     ap.add_argument("--s8", type=float, nargs=3, default=[0.45, 1.25, 0.025], help="grid of sigma_8")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--gaussian", action="store_true", help="`response` is a directory of Gaussian response fits; "
+                    "the `desi` normalisation is then not meaningful")
     run(ap.parse_args())
 
 

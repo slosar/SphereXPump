@@ -37,7 +37,7 @@ def main():
     from spherexpump.nn import sigma8 as S8
     th = S8.Theory()
     S = np.load(os.path.join(C.S8D, "spectra_prod_all_tgt.npz"))
-    A, J = np.load(os.path.join(C.S8D, "sigma8_all.npz")), json.load(open(os.path.join(C.S8D, "sigma8_all.json")))
+    A, J = np.load(os.path.join(C.S8G, "sigma8_all.npz")), json.load(open(os.path.join(C.S8G, "sigma8_all.json")))
     TK = np.load(os.path.join(C.ROOT, "reports", "nn_prod", "data", "target_kernels.npz"))
     leff, z0s = S["leff"], [round(float(z), 3) for z in S["z0"]]
     ir = [str(x) for x in S["runs"]].index(RUN)

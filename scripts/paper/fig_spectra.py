@@ -28,8 +28,8 @@ LSHOW = 1150
 
 def load():
     S = np.load(os.path.join(C.S8D, "spectra_prod_sky.npz"))
-    J = json.load(open(os.path.join(C.S8D, "sigma8_sky.json")))
-    A = np.load(os.path.join(C.S8D, "sigma8_sky.npz"))
+    J = json.load(open(os.path.join(C.S8G, "sigma8_sky.json")))
+    A = np.load(os.path.join(C.S8G, "sigma8_sky.npz"))
     return S, J, A
 
 

@@ -293,7 +293,11 @@ class Spectra:
 def run(a):
     th = Theory()
     SP = Spectra(a.spectra, th, a.kmax, a.nprior)
-    RS = Response(a.response, th, a.split)
+    if a.gaussian:
+        from .gaussian_kernels import GaussianResponse
+        RS = GaussianResponse(a.response, th)
+    else:
+        RS = Response(a.response, th, a.split)
     S = SP.S
     rng = np.random.default_rng(a.seed)
     keys = [(r, z) for r in SP.runs for z in SP.z0 if (r, z) in RS.maps]
@@ -486,6 +490,8 @@ def main():
                     "train, or all = training + validation + held-out")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--gaussian", action="store_true", help="`response` is a directory of Gaussian response fits "
+                    "(scripts/select_gaussian_response.py); kernels and their realisations come from gaussian_kernels.py")
     run(ap.parse_args())
 
 
