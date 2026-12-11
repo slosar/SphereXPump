@@ -1,6 +1,7 @@
 # SphereXPump
 
-Code, results and working notes behind the paper **"Redshift slices without object catalogs"** (A. Slosar, 2026).
+Code, results and working notes behind the paper **"Redshift slices without object catalogs: a learned
+transformation of the SPHEREx spectral cube"** (A. Slosar, 2026).
 
 A small local network turns the SPHEREx DR1 spectral cube into maps that follow the large-scale structure in a
 chosen redshift window. It is trained on the clustering itself: the loss is the correlation, in harmonic space,
@@ -39,7 +40,7 @@ notes and the paper disagree, the paper is right.
 
 Not in the repository, because of their size: the training set (180 GiB), the network weights, the maps, and the
 band powers and covariances (about 1.5 GB; the patterns are listed in `.gitignore`). They are made by the chain
-below. The fitted kernels (`reports/nn_sigma8/data/response_fit/noprior/`), the sigma_8 and Omega_m results
+below. **All intermediate products are available upon request from the author.** The fitted kernels (`reports/nn_sigma8/data/response_fit/noprior/`), the sigma_8 and Omega_m results
 (`reports/nn_sigma8/data/gauss/`) and the other small products are in the repository.
 
 ## Inputs
