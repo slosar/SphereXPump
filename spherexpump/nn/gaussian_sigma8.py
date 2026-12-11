@@ -16,7 +16,7 @@ from .gaussian_kernels import GaussianResponse
 
 def run(a):
     th = sigma8.Theory()
-    kernels = GaussianResponse(a.response, th)
+    kernels = GaussianResponse(a.response, th, kernel_draws=not a.parameter_draws)
     full = sigma8.Spectra(a.spectra, th, a.kmax)
     with full.S as archive:
         full.S = {k: archive[k] for k in archive.files if not k.startswith(("covj_", "cl_km_sims"))}
@@ -34,7 +34,7 @@ def run(a):
             values.append(th.sigma8 * abs(p1) / np.sqrt(p2) if p2 > 0 else np.nan)
         return np.array(values)
     best = fit(full, ir, central)
-    # Draw the Gaussian parameters of all windows together along the delete-one samples of the response fit.
+    # Draw the kernels of all windows together along the delete-one samples of the response fit.
     rng = np.random.default_rng(a.seed)
     draws = []
     for _ in range(a.draws):
@@ -80,25 +80,48 @@ def run(a):
                cov_stat=stat, cov_response=response, cov_total=total, sigma8_jk=jk,
                sigma8_draw=draws, invalid_jk=(~np.isfinite(jk)).sum(0),
                invalid_draws=(~np.isfinite(draws)).sum(0), draw_quantiles=np.quantile(draws, [.16, .5, .84], axis=0), seed=a.seed)
-    sel = np.array(zs) >= .3
-    if np.isfinite(total[np.ix_(sel, sel)]).all() and np.isfinite(best[sel]).all():
-        w = np.linalg.solve(total[np.ix_(sel, sel)], np.ones(sel.sum()))
-        w /= w.sum()
-        out.update(combined=w @ best[sel], weights=w, combined_z=np.asarray(zs)[sel])
-        for name, cov in [("stat", stat), ("response", response), ("total", total)]:
-            out["combined_" + name] = np.sqrt(w @ cov[np.ix_(sel, sel)] @ w)
+    combine(out, a.zmin_comb)
     np.savez_compressed(a.out, **out)
     print("z0, sigma8, statistical, response, total, failed sky deletions and response draws")
     print(np.column_stack([out[k] for k in ("z0", "sigma8", "stat", "response", "total", "invalid_jk", "invalid_draws")]))
+
+
+def combine(out, zmin):
+    """Mean of sigma_8 over the windows z0 >= zmin with the total covariance between windows (in place), and chi^2 of
+    the windows about that mean."""
+    zs, best = np.asarray(out["z0"]), np.asarray(out["sigma8"])
+    stat, response, total = out["cov_stat"], out["cov_response"], out["cov_total"]
+    sel = zs >= zmin - 1e-6
+    if np.isfinite(total[np.ix_(sel, sel)]).all() and np.isfinite(best[sel]).all():
+        w = np.linalg.solve(total[np.ix_(sel, sel)], np.ones(sel.sum()))
+        w /= w.sum()
+        r = best[sel] - w @ best[sel]
+        out.update(combined=w @ best[sel], weights=w, combined_z=zs[sel], combined_chi2=r @ np.linalg.solve(total[np.ix_(sel, sel)], r))
+        for name, cov in [("stat", stat), ("response", response), ("total", total)]:
+            out["combined_" + name] = np.sqrt(w @ cov[np.ix_(sel, sel)] @ w)
+
+
+def recombine(path, zmin):
+    """Redo the mean over the windows in an existing output file (no fits are repeated)."""
+    out = dict(np.load(path, allow_pickle=True))
+    combine(out, zmin)
+    np.savez_compressed(path, **out)
+    print(f"mean over z0 >= {zmin}: {float(out['combined']):.4f} +- {float(out['combined_total']):.4f} (statistical {float(out['combined_stat']):.4f}, "
+          f"response {float(out['combined_response']):.4f}); chi2 about the mean {float(out['combined_chi2']):.1f} for {len(out['combined_z']) - 1}")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("spectra", "response", "jackknife", "out"):
         p.add_argument(name)
+    p.add_argument("--zmin-comb", type=float, default=0.2, help="windows from this z0 enter the mean (0.3 until 2026-12-10)")
+    p.add_argument("--recombine", action="store_true", help="only redo the mean over the windows in the existing output file")
     p.add_argument("--response-only", action="store_true", help="evaluate the fixed-area term independently of pending sky deletions")
+    p.add_argument("--parameter-draws", action="store_true", help="combine the jackknife samples of the Gaussian parameters "
+                   "instead of the curves (the realisations until 2026-12-10)")
     p.add_argument("--draws", type=int, default=1000)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--kmax", type=float, default=.15)
     p.add_argument("--run", default="lam3ft_s0")
-    run(p.parse_args())
+    a = p.parse_args()
+    recombine(a.out, a.zmin_comb) if a.recombine else run(a)

@@ -1,9 +1,23 @@
-"""Select Gaussian components by jackknife detection of each added response amplitude.
+"""Select the Gaussian components of the response of a map to the DESI slices.
+
+Two rules (--rule):
+
+  amplitude  add a Gaussian while its response amplitude is at least --threshold jackknife errors from zero, or
+             while chi^2 of the fit without it exceeds its degrees of freedom by more than --bad-chi2 times
+             sqrt(2 dof). The second condition is there because a component that is degenerate with an earlier one
+             (a nearly cancelling pair) never passes the first, however much it improves the fit.
+  gain       add a Gaussian while chi^2 drops by more than --gain for its four parameters (pure noise gains 7.9 on
+             average, 13.5 at 95% and 17.5 at 99% in simulations of the fit). The new Gaussian keeps a response
+             amplitude only if chi^2 is more than --response-gain better than with the best Gaussian that has white
+             cross-power only; otherwise that white-only Gaussian is taken, if it gains more than --gain itself, and
+             the search stops if it does not.
 
 Magnification of the DESI slices uses the literature coefficients of spherexpump/nn/magnification.py for all tracers.
+Bands: l >= 30 and k < 0.25 h/Mpc (spline_response.GAUSS_KMAX), templates with the non-linear matter power.
 """
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +30,7 @@ from response_fraction import MatchedBand
 
 
 def prepare(bands, covariance, within_slice=False, stand_in=False, label=None):
-    th = Theory(nonlinear=False)
+    th = Theory(nonlinear=True)
     with np.load(covariance) as cov, np.load(bands / "bands_-1.npz") as full:
         label = label or str(cov["map"])
         nodes = cov["z"]
@@ -24,7 +38,7 @@ def prepare(bands, covariance, within_slice=False, stand_in=False, label=None):
         heldout = bool(full["heldout"])
         if bool(cov.get("heldout", False)) != heldout and not stand_in:
             raise ValueError("Covariance footprint differs from spectra")
-        templates = sr.templates(full, th, literature=True)
+        templates = sr.templates(full, th, literature=True, kmax=sr.GAUSS_KMAX)
         windows = [p*th.dz for tr in sr.TRACERS for _, p in sr.slice_windows(full, th, tr)]
         np.testing.assert_array_equal(nodes, np.concatenate([full[f"{tr}_z"] for tr in sr.TRACERS]))
         masks = [sel for _, sel, _, _ in templates]
@@ -32,8 +46,9 @@ def prepare(bands, covariance, within_slice=False, stand_in=False, label=None):
         np.testing.assert_array_equal(cov["fit_slice"], np.repeat(np.arange(len(nodes)), [s.sum() for s in masks]))
         target = float(label[1:5]) / 1000
         matched_slice, = np.flatnonzero(np.isclose(nodes, target))
-        last = np.flatnonzero(cov["fit_slice"] == matched_slice)[-1]
-        ell_bin = int(cov["fit_band"][last])
+        # The band of the response-fraction prior stays the last linear one (k < 0.15 h/Mpc) of the matched slice.
+        ell_bin = int(np.flatnonzero(sr.band_selection(full["edges"], th, target, sr.LINEAR_KMAX))[-1])
+        last, = np.flatnonzero((cov["fit_slice"] == matched_slice) & (cov["fit_band"] == ell_bin))
         matched = dict(tracer=templates[matched_slice][0], z=target, ell_min=int(full["edges"][ell_bin]),
                        ell_max=int(full["edges"][ell_bin+1])-1)
         reference = cov["observed"]
@@ -88,28 +103,50 @@ def parameters(result):
     return np.column_stack((centres, widths, response, NOISE_UNIT * noise))
 
 
+def arrange(z, ref, ref_kind, pars, kind):
+    """Order the components of a fit like those of `ref` (order of addition; a new one stays last). Components
+    with a response and components with white power only are matched among themselves."""
+    out = pars.copy()
+    for c in (True, False):
+        i = np.flatnonzero(np.asarray(kind, bool) == c)
+        if len(i):
+            out[i] = match(z, ref[np.asarray(ref_kind, bool) == c], pars[i])
+    return out
+
+
 def run(args):
     z, nodes, samples, A, y, label, heldout, matched = prepare(args.bands, args.covariance, args.within_slice or args.stand_in, args.stand_in, args.map)
     ops, d, offset, endpoint = samples[0]
-    profile = endpoint.profile if args.response_prior else joint_profile
-    prior = np.empty((0, 4))
+    base = endpoint.profile if args.response_prior else joint_profile
+    prior, kind = np.empty((0, 4)), []                # kind: True for a component with a response, False for white power only
     trials = []
-    while True:
+
+    def candidate(new_kind):
+        """Best fit with one more Gaussian, with a response (True) or with white power only (False)."""
+        kd = kind + [new_kind]
         anchor = prior[0, :2] if len(prior) else (float(label[1:5])/1000, .1)
-        result = fit_next(z, nodes, ops, d, prior[:, 0], prior[:, 1], anchor=anchor, profile_fn=profile)
-        full = match(z, prior, parameters(result))
+        result = fit_next(z, nodes, ops, d, prior[:, 0], prior[:, 1], anchor=anchor, profile_fn=partial(base, has_response=kd), nrandom=args.starts)
+        full = arrange(z, prior, kind, parameters(result), kd)
         shapes = gaussians(z, full[:, 0], full[:, 1])
         chi2 = np.linalg.norm(A @ np.r_[shapes @ full[:, 2], shapes @ (full[:, 3]/NOISE_UNIT)] - y)**2
         np.testing.assert_allclose(chi2, result[0]+offset, rtol=1e-7)
-        jk = []
-        powers = [endpoint.powers(z, full)]
+        return float(chi2), full, kd
+
+    def polish(start, ref_kind, kd, best):
+        """Optimise with the kinds kd from the shapes of another candidate; keep it if it beats `best`."""
+        sol = optimize(z, ops, d, start[:, 0], start[:, 1], True, (nodes[0], nodes[-1]), profile_fn=partial(base, has_response=kd))
+        if sol[0] + offset < best[0] - 1e-6:
+            return float(sol[0] + offset), arrange(z, prior, kind, parameters(sol), kd), kd
+        return best
+
+    def jackknife(full, kd):
+        jk, powers = [], [endpoint.powers(z, full)]
         for h, data, _, band in samples[1:]:
-            local_profile = band.profile if args.response_prior else joint_profile
-            sol = optimize(z, h, data, full[:, 0], full[:, 1], True, (nodes[0], nodes[-1]), profile_fn=local_profile)
-            initial = local_profile(z, h, data, full[:, 0], full[:, 1])[0]
-            if sol[0] > initial + 1e-5:
+            local = partial(band.profile if args.response_prior else joint_profile, has_response=kd)
+            sol = optimize(z, h, data, full[:, 0], full[:, 1], True, (nodes[0], nodes[-1]), profile_fn=local)
+            if sol[0] > local(z, h, data, full[:, 0], full[:, 1])[0] + 1e-5:
                 raise ValueError("Deletion refit failed to recover its starting solution")
-            jk.append(match(z, full, parameters(sol)))
+            jk.append(arrange(z, full, kd, parameters(sol), kd))
             powers.append(band.powers(z, jk[-1]))
         powers = np.asarray(powers)
         fraction = powers[:, 0] / powers.sum(axis=1)
@@ -118,24 +155,62 @@ def run(args):
         jk = np.array(jk)
         errors = jk_err(jk)
         diff = (jk - jk.mean(axis=0)).reshape(len(jk), -1)
-        covariance = (len(jk)-1)/len(jk) * diff.T @ diff
-        if not np.all(np.isfinite(errors)) or errors[-1, 2] <= 0:
-            raise ValueError("Invalid response-amplitude jackknife error")
-        snr = abs(full[-1, 2])/errors[-1, 2]
-        keep = len(full) == 1 or snr >= args.threshold
-        trials.append(dict(k=len(full), retained=bool(keep), chi2=float(chi2), nominal_dof=len(y)-4*len(full),
-                           added_response_snr=float(snr), matched_powers=powers.tolist(),
-                           matched_fraction=float(fraction[0]), full=full.tolist(), jk_error=errors.tolist(),
-                           jk_covariance=covariance.tolist(), deletions=jk.tolist()))
-        print(label, len(full), chi2, snr, bool(keep), flush=True)
+        if not np.all(np.isfinite(errors)):
+            raise ValueError("Invalid jackknife error")
+        snr = abs(full[-1, 2])/errors[-1, 2] if errors[-1, 2] > 0 else None
+        return dict(added_response_snr=snr, matched_powers=powers.tolist(), matched_fraction=float(fraction[0]),
+                    jk_error=errors.tolist(), jk_covariance=((len(jk)-1)/len(jk) * diff.T @ diff).tolist(), deletions=jk.tolist())
+
+    while True:
+        chi2, full, kd = candidate(True)
+        extra = {}
+        if args.rule == "amplitude":
+            # The added response amplitude against its jackknife error.
+            jk = jackknife(full, kd)
+            keep = len(full) == 1 or jk["added_response_snr"] >= args.threshold
+            if trials:
+                # A fit that is bad in absolute terms is not a place to stop (user, 2026-12-10): two nearly
+                # cancelling Gaussians can remove a large misfit while neither amplitude is measured on its own.
+                last = trials[-1]
+                extra = dict(previous_chi2_excess=(last["chi2"] - last["nominal_dof"]) / np.sqrt(2 * last["nominal_dof"]))
+                extra["previous_fit_bad"] = bool(extra["previous_chi2_excess"] > args.bad_chi2)
+                keep = keep or (extra["previous_fit_bad"] and len(full) <= args.max_gaussians)
+        else:
+            # The chi^2 gain of the new Gaussian (four parameters), then that of its response amplitude alone
+            # against the best Gaussian with white power only. Without a clear response the white one is tried.
+            gain = trials[-1]["chi2"] - chi2 if trials else None
+            keep = gain is None or gain > args.gain
+            if gain is not None:
+                extra = dict(gain=gain)
+            if keep and gain is not None:
+                chi2w, fullw, kdw = candidate(False)
+                # The two searches are separate: let each try the shapes of the other, so that the nested model is never the better one.
+                chi2, full, kd = polish(fullw, kdw, kd, (chi2, full, kd))
+                chi2w, fullw, kdw = polish(full, kd, kdw, (chi2w, fullw, kdw))
+                gain = trials[-1]["chi2"] - chi2
+                extra["gain"] = gain
+                extra.update(response_gain=chi2w - chi2, white_only_gain=trials[-1]["chi2"] - chi2w)
+                if extra["response_gain"] <= args.response_gain:
+                    if extra["white_only_gain"] > args.gain:
+                        chi2, full, kd = chi2w, fullw, kdw
+                    else:
+                        keep = False
+            jk = jackknife(full, kd)
+        trials.append(dict(k=len(full), retained=bool(keep), chi2=chi2, nominal_dof=len(y)-3*len(full)-sum(kd), has_response=kd, **extra,
+                           full=full.tolist(), **jk))
+        print(label, len(full), kd, chi2, extra or jk["added_response_snr"], bool(keep), flush=True)
         if not keep:
             break
-        prior = full
+        prior, kind = full, kd
     out = dict(map=label, heldout_sky=heldout, covariance=args.covariance.name, within_slice=args.within_slice or args.stand_in,
                stand_in_covariance=args.stand_in,
                magnification="literature, all tracers (spherexpump/nn/magnification.py)",
-               selection_threshold=args.threshold, matched_band=matched, response_fraction_floor=(0.5 if args.response_prior else None),
-               bands=len(y), regions=len(jk), retained=len(prior), parameters=["centre","width","response","noise"],
+               selection_rule=args.rule, selection_threshold=(args.threshold if args.rule == "amplitude" else None),
+               bad_chi2_threshold=(args.bad_chi2 if args.rule == "amplitude" else None),
+               gain_threshold=(args.gain if args.rule == "gain" else None),
+               response_gain_threshold=(args.response_gain if args.rule == "gain" else None),
+               matched_band=matched, response_fraction_floor=(0.5 if args.response_prior else None),
+               bands=len(y), regions=len(samples)-1, retained=len(prior), has_response=kind, parameters=["centre","width","response","noise"],
                trials=trials)
     args.output.parent.mkdir(exist_ok=True, parents=True)
     tmp = args.output.with_suffix(".tmp")
@@ -150,6 +225,15 @@ if __name__ == "__main__":
     p.add_argument("--response-prior", action=argparse.BooleanOptionalAction, default=True, help="require >=50% response in the last fitted band of the matched DESI slice")
     p.add_argument("--threshold", type=float, default=1.8, help="keep an added component when its response amplitude "
                    "reaches this many jackknife standard errors")
+    p.add_argument("--rule", choices=("amplitude", "gain"), default="amplitude")
+    p.add_argument("--bad-chi2", type=float, default=3., help="rule amplitude: a fit whose chi^2 exceeds its degrees of freedom by more "
+                   "than this many sqrt(2 dof) is bad, and the next Gaussian is added whatever its amplitude")
+    p.add_argument("--max-gaussians", type=int, default=8, help="rule amplitude: no Gaussian is added for a bad fit beyond this number")
+    p.add_argument("--gain", type=float, default=15., help="rule gain: least chi^2 gain of an added Gaussian")
+    p.add_argument("--response-gain", type=float, default=6.25, help="rule gain: least chi^2 gain of the response amplitude of an "
+                   "added Gaussian over white power only")
+    p.add_argument("--starts", type=int, default=1000, help="random starts of the search for each added Gaussian (was 120 until "
+                   "2026-12-10, which missed the best third Gaussian of the z0 = 0.9 map one time in five)")
     p.add_argument("--stand-in", action="store_true", help="first fit of a new set of band powers: the covariance belongs to "
                    "another map with the same slices and bands; only its within-slice blocks are used as weights")
     p.add_argument("--map", help="map label in the band powers, if it differs from that of the covariance (with --stand-in)")

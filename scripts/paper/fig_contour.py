@@ -1,4 +1,4 @@
-"""Paper figure: sigma_8 and Omega_m from the windows z0 = 0.3 to 1.0 together (penalised maps, whole sky).
+"""Paper figure: sigma_8 and Omega_m from the windows z0 = 0.2 to 1.0 together (penalised maps, whole sky).
 
     python scripts/paper/fig_contour.py
 

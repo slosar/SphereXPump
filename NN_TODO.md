@@ -156,6 +156,15 @@ With the 50% prior, the [constrained 13-map report](reports/nn_sigma8/gaussian_s
 
 Recovery notes for the original production sets are in `docs/NN_STATE.md`, section 0.
 
+### Response fits redone with kmax = 0.25, halofit, whole overlap (2026-12-10, done, not committed)
+
+User decisions of 2026-12-10: original selection rule plus "do not stop at a bad fit", bands to k < 0.25 h/Mpc with
+halofit, all thirteen maps fitted on the whole DESI overlap, validation + test in grey in the slice figure. Fits,
+covariances (NERSC), sigma_8, Omega_m, effective density, lensing significance, figures and the paper text are
+redone: mean sigma_8 0.763 +- 0.018, joint fit 0.771 +- 0.017 and Omega_m 0.321 +- 0.006. **Nothing is running or
+queued. Not committed and not pushed (repository and paper): waiting for the user's word.** Record:
+`NG_response_fits.md`, section "Final state". The section below is the state of 2026-12-08 that this replaces.
+
 ### Response fits redone with a model-spectra covariance (2026-12-08, done)
 
 Decisions of the user, 2026-12-08: covariance from fitted theory spectra, literature magnification for BGS, LRG

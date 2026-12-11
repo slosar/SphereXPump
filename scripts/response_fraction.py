@@ -16,15 +16,18 @@ class MatchedBand:
         return (NOISE_UNIT * ((self.response @ shapes) @ pars[:, 2]),
                 (self.noise @ shapes) @ pars[:, 3])
 
-    def profile(self, z, operators, data, centres, widths):
+    def profile(self, z, operators, data, centres, widths, has_response=None):
         hr, hn = operators
         shapes = gaussians(z, centres, widths)
-        design = np.column_stack((hr @ shapes, hn @ shapes))
+        # Components with has_response False carry white cross-power only: their response columns are left out.
+        cols = np.r_[np.ones(len(centres), bool) if has_response is None else np.asarray(has_response, bool),
+                     np.ones(len(centres), bool)]
+        design = np.column_stack((hr @ shapes, hn @ shapes))[:, cols]
         amps = np.linalg.lstsq(design, data, rcond=1e-12)[0]
         r, n = self.response @ shapes, self.noise @ shapes
         # For a positive total cross-spectrum the prior is R - N >= 0.
         # R + N >= 0 selects that physical branch and permits signed noise.
-        bounds = np.stack((np.r_[r, -n], np.r_[r, n]))
+        bounds = np.stack((np.r_[r, -n], np.r_[r, n]))[:, cols]
         scale = np.max(np.abs(bounds))
         if scale:
             bounds /= scale
@@ -45,6 +48,8 @@ class MatchedBand:
             force = 2 * design.T @ (design @ amps - data)
             multipliers[active] = np.linalg.lstsq(bounds[active].T, force, rcond=1e-13)[0]
         residual = design @ amps - data
+        amps, reduced = np.zeros(len(cols)), amps
+        amps[cols] = reduced
         a, b = np.split(amps, 2)
         # Envelope derivative, including the motion of the active faces.
         delta = z[:, None] - centres

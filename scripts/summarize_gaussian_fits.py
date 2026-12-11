@@ -28,7 +28,8 @@ def row(path):
     frac = frac[:, 0] / frac.sum(1)
     floor = fit["response_fraction_floor"]
     on_floor = int((frac[1:] < 0.5 + 1e-4).sum()) if floor else 0
-    return (f"{fit['map'][:5]} k={fit['retained']} chi2 {t['chi2']:7.1f}/{t['nominal_dof']}  mean z {mean:.4f}+-{em[0]:.4f} rms {rms:.4f}+-{em[1]:.4f}"
+    from scipy.stats import chi2
+    return (f"{fit['map'][:5]} k={fit['retained']} chi2 {t['chi2']:7.1f}/{t['nominal_dof']} of {fit['bands']} p {chi2.sf(t['chi2'], t['nominal_dof']):.2f}  mean z {mean:.4f}+-{em[0]:.4f} rms {rms:.4f}+-{em[1]:.4f}"
             f"  main: c {full[0,0]:.4f}+-{t['jk_error'][0][0]:.4f} w {full[0,1]:.4f}+-{t['jk_error'][0][1]:.4f} a {full[0,2]:+.4f}+-{t['jk_error'][0][2]:.4f}"
             f" white {full[0,3]*1e7:+.3f}+-{t['jk_error'][0][3]*1e7:.3f}e-7  fraction {100*frac[0]:5.1f}%  most negative/peak {low:+.2f}"
             + (f"  deletions on floor {on_floor}/{n}" if floor else ""))

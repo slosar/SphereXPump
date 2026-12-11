@@ -2,7 +2,7 @@
 scipy, CAMB.
 
     python -m spherexpump.nn.s8om <spectra_<set>.npz> <directory with xkernel_fit_z*.npz> <output directory> \
-        [--split all] [--zmin 0.3] [--zmax 1.0] [--nreal 300] [--tag _sky]
+        [--split all] [--zmin 0.2] [--zmax 1.0] [--nreal 300] [--tag _sky]
 
 One sigma_8 and one Omega_m (flat LCDM; h, omega_b, n_s and the neutrino mass fixed at the fiducial values) for
 the windows zmin <= z0 <= zmax of a run, lensing data set `act+planck_noact`. Data, band selection (l <= kmax x
@@ -279,7 +279,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--split", default="all", help="area on which the kernels were measured")
     ap.add_argument("--kmax", type=float, default=0.15)
-    ap.add_argument("--zmin", type=float, default=0.3)
+    ap.add_argument("--zmin", type=float, default=0.2)
     ap.add_argument("--zmax", type=float, default=1.0)
     ap.add_argument("--cut", type=int, default=0, help="1: kernel zero beyond about z0 + 1")
     ap.add_argument("--nreal", type=int, default=300)

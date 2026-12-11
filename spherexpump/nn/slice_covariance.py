@@ -3,7 +3,8 @@
 The spectra that enter the Gaussian formula are smooth models, not the measured spectra: a covariance made
 from the measured spectra contains the data vector itself and biases the fit low (reports/nn_sigma8).
 
-    map x slice    the response model of a first fit (--model, a file of scripts/select_gaussian_response.py)
+    map x slice    the response model of a first fit (--model, a file of scripts/select_gaussian_response.py),
+                   with the non-linear matter power as in the fit
     slice x slice  A_a A_b x clustering of the two selections (Limber, non-linear matter power, literature
                    magnification) + white part. A_a and the white level s_a are fitted to the measured
                    auto-spectrum of slice a; slices of one tracer share sqrt(s_a s_b) x the overlap of their
@@ -52,10 +53,12 @@ def nnls_modes(basis, data, ell, lmin, iterations=3):
 
 
 def model_spectra(ref, first_fit, observed_auto, observed_mm, beam, lmax, th_lin):
-    """Smooth spectra for the covariance. observed_auto[j], observed_mm[(ta, tb)]: measured spectra per multipole."""
+    """Smooth spectra for the covariance. observed_auto[j], observed_mm[(ta, tb)]: measured spectra per multipole.
+    th_lin only supplies the redshift grid and the background; all clustering uses the non-linear power."""
     th_nl = Theory(nonlinear=True)
     ell = np.arange(lmax + 1)
-    wl, wn = limber_weights(th_lin, lmax), limber_weights(th_nl, lmax)
+    wn = limber_weights(th_nl, lmax)
+    wl = wn
     kern = sr.slice_kernels(ref, th_lin)
     b2 = beam**2
     # map x slice: the model of the response fit
@@ -118,8 +121,8 @@ def run(args):
             for j, field in enumerate(slices):
                 fields[tr, j] = field
                 slice_keys.append((tr, j))
-        th = Theory(nonlinear=False)
-        selections = [sel for _, sel, _, _ in sr.templates(ref, th, np.ones((len(th.z), 1)))]
+        th = Theory(nonlinear=True)
+        selections = [sel for _, sel, _, _ in sr.templates(ref, th, np.ones((len(th.z), 1)), kmax=sr.GAUSS_KMAX)]
         reference = {k: ref[k] for k in ref.files}
     print("Reproduced archived full-footprint spectra and band windows", flush=True)
 

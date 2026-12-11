@@ -6,7 +6,7 @@ sigma8.pdf          sigma_8 per window on the whole sky with the Gaussian respon
                     (reports/nn_sigma8/data/gauss/gaussian_sigma8.npz from spherexpump/nn/gaussian_sigma8.py; lensing
                     data set ACT + Planck outside ACT, k < 0.15 h/Mpc), the map normalised with its own auto-spectrum.
                     Thick bars: statistical error from 32 sky deletions; thin: with the response error from kernel
-                    draws added. Band: mean over z0 = 0.3 to 1.0 with the total covariance between windows.
+                    draws added. Band: mean over z0 = 0.2 to 1.0 with the total covariance between windows.
 generalisation.pdf  amplitude of the lensing cross-spectrum and of the signal in the auto-spectrum on the held-out
                     area and on the sky outside the DESI footprint, relative to the training area, all fitted with
                     the same kernel (reports/nn_sigma8/data/gauss/areas.json, scripts/compare_areas.py)."""
@@ -38,7 +38,7 @@ def main():
     ax.fill_between([zc.min() - 0.05, zc.max() + 0.05], m - em, m + em, color=C.BLUE, alpha=0.15, lw=0, zorder=0)
     ax.errorbar(zz, v, et, fmt="none", ecolor=C.BLUE, elinewidth=0.6)
     ax.errorbar(zz, v, es, fmt="o", ms=3.2, color=C.BLUE, elinewidth=1.6, lw=0, mew=0.8)
-    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.4, 1.0), xlim=(0.04, 1.06))
+    ax.set(xlabel=r"window centre $z_0$", ylabel=r"$\sigma_8$", ylim=(0.4, 1.08), xlim=(0.04, 1.06))
     C.save(fig, "sigma8.pdf")
     print("sigma_8 per window, statistical (sky jackknife), response, total:")
     for row in zip(zz, v, es, er, et):
@@ -46,7 +46,7 @@ def main():
     ct = G["cov_total"]
     st = np.sqrt(np.diag(ct))
     print(f"mean over z0 = {zc.min():.1f} to {zc.max():.1f} with the total covariance: {m:.3f} +- {em:.3f} (statistical {float(G['combined_stat']):.3f}, "
-          f"response {float(G['combined_response']):.3f}); correlation of neighbouring windows {np.round(np.diag(ct, 1) / (st[:-1] * st[1:]), 2).tolist()}")
+          f"response {float(G['combined_response']):.3f}); chi2 of the windows about the mean {float(G['combined_chi2']):.1f} for {len(zc) - 1}; correlation of neighbouring windows {np.round(np.diag(ct, 1) / (st[:-1] * st[1:]), 2).tolist()}")
     print(f"fit error of sigma8.py for comparison: {[round(y['err_fit'], 3) for y in x]}; S/N of the lensing cross-spectrum per window: "
           f"{[round(y['snr_km'], 1) for y in x]}; ACT {[round(J['maps'][f'{RUN} {z}']['data']['act']['snr_km'], 1) for z in z0s]}; "
           f"Planck {[round(J['maps'][f'{RUN} {z}']['data']['planck']['snr_km'], 1) for z in z0s]}; chi2 / data {[(round(y['chi2'], 1), y['ndata']) for y in x]}")
@@ -59,11 +59,11 @@ def main():
         for k, (a, lab, col) in enumerate((("test", "held-out area", C.ORANGE), ("skyout", "sky outside the DESI footprint", C.BLUE))):
             d = A[f"{RUN} {q} {a}"]
             z, val, err = np.array(d["z0"]), np.array(d["value"]), np.array(d["err"])
-            m = z > 0.25
+            m = z > 0.15
             ax.errorbar(z[m] + (k - 0.5) * 0.016, val[m], err[m], fmt="os"[k], ms=3.2, color=col, mfc="white" if k == 0 else col, elinewidth=0.7, lw=0, mew=0.8,
                         label=lab)
-            print(q, a, [f"{x:.2f}±{y:.2f}" for x, y in zip(val, err)], "mean z0 >= 0.3:", round(d["mean"], 3), "±", round(d["mean_err"], 3))
-        ax.set(xlabel=r"window centre $z_0$", ylim=(0.35, 1.65), xlim=(0.24, 1.06))
+            print(q, a, [f"{x:.2f}±{y:.2f}" for x, y in zip(val, err)], "mean z0 >= 0.2:", round(d["mean"], 3), "±", round(d["mean_err"], 3), "; with correlated windows ±", round(d["mean_err_corr"], 3))
+        ax.set(xlabel=r"window centre $z_0$", ylim=(0.25, 1.75), xlim=(0.14, 1.06))
         ax.set_title(ttl, pad=2)
     axs[0].set_ylabel("amplitude / training area")
     axs[0].legend(loc="upper left")

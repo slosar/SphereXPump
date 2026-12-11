@@ -1,9 +1,10 @@
 """Plot targeted windows, retained response curves, and measured/modelled mean DESI cross-power.
 
 R=reports/nn_sigma8/data/response_fit
-python scripts/plot_selected_gaussian_slices.py $R/bands_prod $R/bands_prodh $R/cov
+python scripts/plot_selected_gaussian_slices.py $R/bands_prod $R/bands_prodh_full $R/cov
 
-Fits: $R/noprior (model-spectra covariance, literature magnification, no response-fraction prior). The paper
+Fits: $R/noprior (whole DESI overlap, k < 0.25 h/Mpc with halofit, model-spectra covariance, literature
+magnification, no response-fraction prior). The paper
 version of these figures is scripts/paper/fig_response.py.
 """
 import argparse
@@ -21,7 +22,7 @@ from shared_gaussian_z0500 import gaussians
 def measure_group(bands, cov_dir, theory):
     rows = []
     with np.load(bands / "bands_-1.npz") as full:
-        templates = sr.templates(full, theory, literature=True)
+        templates = sr.templates(full, theory, literature=True, kmax=sr.GAUSS_KMAX)
         pz = [p * theory.dz for tr in sr.TRACERS for _, p in sr.slice_windows(full, theory, tr)]
         nodes = np.concatenate([full[f"{tr}_z"] for tr in sr.TRACERS])
         edges = full["edges"]
@@ -63,7 +64,9 @@ def measure_group(bands, cov_dir, theory):
                 np.testing.assert_array_equal(band_ids[idx], np.flatnonzero(sel))
                 np.testing.assert_allclose(data_vector[idx], obs, rtol=2e-6, atol=1e-15)
                 if np.isclose(nodes[j], z0):
-                    np.testing.assert_allclose([rr[-1], nn[-1]], model["matched_powers"][0],
+                    # the band of the response fraction: the last one below k = 0.15 h/Mpc of the matched slice
+                    ib = int(np.flatnonzero(edges[np.flatnonzero(sel)] == fit["matched_band"]["ell_min"])[0])
+                    np.testing.assert_allclose([rr[ib], nn[ib]], model["matched_powers"][0],
                                                atol=2e-16, rtol=2e-7)
                 totals.append(weights @ pred)
                 means.append(weights @ obs)
@@ -89,7 +92,7 @@ def plot_page(z, rows, out):
                   fontsize=17, fontweight="bold")
     plot.text(.085, 1-.49/plot.get_figheight(),
               "Median-subtracted maps   ·   model-spectra covariance, literature magnification, no prior   ·   " +
-              ("Validation and held-out sky" if rows[0]["z0"]>1 else "Full DESI overlap"),
+              "Full DESI overlap",
               color=muted, fontsize=9.5)
     for i, (row, (left, right)) in enumerate(zip(rows, axes, strict=True)):
         z0 = row["z0"]
@@ -128,7 +131,7 @@ def plot_page(z, rows, out):
     for x, handles in ((.085,hleft),(.545,hright)):
         plot.legend(handles=handles,loc="upper left",bbox_to_anchor=(x,1-.56/plot.get_figheight()),
                     fontsize=9,frameon=False,borderaxespad=0,ncol=2,columnspacing=1.2,handlelength=1.8)
-    note = r"Cross-power is mode-weighted over the fitted bands of each DESI slice ($\ell\geq 30$, $k_{\max}=0.15\,h\,\mathrm{Mpc}^{-1}$)."
+    note = r"Cross-power is mode-weighted over the fitted bands of each DESI slice ($\ell\geq 30$, $k_{\max}=0.25\,h\,\mathrm{Mpc}^{-1}$)."
     if rows[0]["z0"] > 1:
         note += " Cross-power axes use an asinh scale."
     plot.text(.085, .11/plot.get_figheight(), note, color=muted, fontsize=8.5)
@@ -141,7 +144,7 @@ if __name__ == "__main__":
     for name in ("narrow", "broad", "covariances"):
         p.add_argument(name, type=Path)
     args = p.parse_args()
-    th = Theory(nonlinear=False)
+    th = Theory(nonlinear=True)
     narrow = measure_group(args.narrow, args.covariances, th)
     broad = measure_group(args.broad, args.covariances, th)
     for rows in (narrow[:5], narrow[5:], broad):

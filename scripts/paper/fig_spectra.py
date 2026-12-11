@@ -146,6 +146,9 @@ def main():
     C.save(fig, "spectra_matrix.pdf")
     print("correlation coefficients, measured / predicted, neighbouring pairs:",
           [(z0s[i], z0s[i + 1], round(float(meas[i, i + 1]), 3), round(float(pred[i, i + 1]), 3)) for i in range(nz - 1)])
+    print("second neighbours:", [(z0s[i], z0s[i + 2], round(float(meas[i, i + 2]), 3), round(float(pred[i, i + 2]), 3)) for i in range(nz - 2)])
+    far = np.array([[meas[i, j], pred[i, j]] for i in range(nz) for j in range(i + 3, nz)])
+    print(f"pairs further apart: measured {far[:, 0].min():+.3f} to {far[:, 0].max():+.3f}, predicted {np.nanmin(far[:, 1]):+.3f} to {np.nanmax(far[:, 1]):+.3f}")
 
 
 if __name__ == "__main__":

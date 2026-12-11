@@ -8,7 +8,9 @@ Per window and run: the amplitude of the lensing cross-spectrum p1 = b A and of 
 p2 = b^2 A in units of the reference area, and sigma_8. Errors of the ratios: the two errors in quadrature, which is
 right for areas that do not overlap (training against held-out, DESI footprint against the sky outside it) and too
 large for an area that contains the reference. Writes s8_10_areas.png and areas.json; prints the table and, per
-quantity, chi2 of ratio = 1 over the windows from z0 = 0.3 (the windows are correlated: a guide, not a test)."""
+quantity, chi2 of ratio = 1 over the windows from z0 = 0.2 (0.3 until 2026-12-10; the windows are correlated: a guide, not a
+test). mean_err_corr: error of the same mean if the windows are correlated as sigma_8 is between windows on the whole
+sky (statistical covariance in gaussian_sigma8.npz of the same directory, a stand-in)."""
 import json
 import os
 import sys
@@ -33,6 +35,9 @@ RUNLAB = {"lam0ft_s0": "no penalty", "lam3ft_s0": "penalty λ = 3", "lam0ft2_s0"
 DS = "act+planck_noact"
 
 
+ZMIN = 0.2            # windows from this z0 enter the means (0.3 until 2026-12-10)
+
+
 def main():
     d, out = sys.argv[1], sys.argv[2]
     areas = (sys.argv[3] if len(sys.argv) > 3 else "train,test,sky,skyout").split(",")
@@ -40,7 +45,12 @@ def main():
     ref = areas[0]
     runs = sorted({k.split()[0] for k in J[ref]["maps"]})
     z0s = sorted({float(k.split()[1]) for k in J[ref]["maps"]})
-    res = {}
+    res, rho = {}, None
+    gs = os.path.join(d, "gaussian_sigma8.npz")
+    if os.path.exists(gs):
+        G = np.load(gs, allow_pickle=True)
+        if np.allclose(G["z0"], z0s):
+            rho = G["cov_stat"] / np.outer(G["stat"], G["stat"])
     fig, axs = plt.subplots(len(runs), 3, figsize=(15, 3.4 * len(runs) + 0.5), constrained_layout=True, squeeze=False)
     for ir, run in enumerate(runs):
         g = lambda a, z: J[a]["maps"][f"{run} {z}"]["data"][DS]
@@ -61,10 +71,13 @@ def main():
                         v.append(rr), e.append(abs(rr) * np.hypot(x["p_err"][i] / x["p"][i], r0["p_err"][i] / r0["p"][i]))
                 v, e = np.array(v), np.array(e)
                 ax.errorbar(np.array(z0s) + 0.012 * (n - len(areas) / 2), v, e, fmt="osD^v"[n], ms=4, color=SER[n], elinewidth=0.9, lw=0, label=LAB.get(a, a))
-                sel = np.array(z0s) >= 0.3
+                sel = np.array(z0s) >= ZMIN - 1e-6
+                w = 1 / e[sel] ** 2
+                w /= w.sum()
                 res[f"{run} {q} {a}"] = dict(z0=z0s, value=v.tolist(), err=e.tolist(),
                                             chi2=float((((v - 1) / e)[sel] ** 2).sum()) if q != "s8" else None, n=int(sel.sum()),
-                                            mean=float(np.sum((v / e ** 2)[sel]) / np.sum(1 / e[sel] ** 2)), mean_err=float(1 / np.sqrt(np.sum(1 / e[sel] ** 2))))
+                                            mean=float(w @ v[sel]), mean_err=float(1 / np.sqrt(np.sum(1 / e[sel] ** 2))),
+                                            mean_err_corr=None if rho is None else float(np.sqrt(w @ (np.outer(e[sel], e[sel]) * rho[np.ix_(sel, sel)]) @ w)))
             ax.set(title=f"{RUNLAB.get(run, run)}: {ttl}", ylim=(0.3, 1.7) if q != "s8" else (0.3, 1.3))
             if ir == len(runs) - 1:
                 ax.set_xlabel("window centre z0")
@@ -78,7 +91,8 @@ def main():
     np.set_printoptions(linewidth=220, precision=2, suppress=True)
     for k, v in res.items():
         c = "" if v["chi2"] is None else f"; chi2 of 1: {v['chi2']:.1f} for {v['n']} windows"
-        print(f"{k:32s} mean over z0 >= 0.3: {v['mean']:.3f} ± {v['mean_err']:.3f}{c}\n      {np.array(v['value'])}\n    ± {np.array(v['err'])}")
+        cc = "" if v["mean_err_corr"] is None else f" (± {v['mean_err_corr']:.3f} with correlated windows)"
+        print(f"{k:32s} mean over z0 >= {ZMIN}: {v['mean']:.3f} ± {v['mean_err']:.3f}{cc}{c}\n      {np.array(v['value'])}\n    ± {np.array(v['err'])}")
 
 
 if __name__ == "__main__":

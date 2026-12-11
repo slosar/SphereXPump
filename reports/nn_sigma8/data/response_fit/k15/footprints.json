@@ -1,0 +1,145 @@
+{
+ "z0100": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 897.2690091441548,
+  "response_factor": 0.16805686876742384,
+  "response_factor_error": 0.5027374264547362,
+  "white_factor": -4.165400448335167,
+  "white_factor_error": 4.646291266026069,
+  "chi2_two_factors": 893.1145772006671
+ },
+ "z0200": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 936.877727155589,
+  "response_factor": 0.5942900276485922,
+  "response_factor_error": 0.22117348138677193,
+  "white_factor": -14.236519266926262,
+  "white_factor_error": 7.140669749262881,
+  "chi2_two_factors": 932.2705309315427
+ },
+ "z0300": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 962.0424627729618,
+  "response_factor": 0.879896167119638,
+  "response_factor_error": 0.1484971276128952,
+  "white_factor": 3.9705613410229845,
+  "white_factor_error": 7.619035587063286,
+  "chi2_two_factors": 960.5905720911677
+ },
+ "z0400": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 956.2222219443775,
+  "response_factor": 0.8296552166449567,
+  "response_factor_error": 0.11666401612376566,
+  "white_factor": 2.441621712806658,
+  "white_factor_error": 1.5384675600406328,
+  "chi2_two_factors": 953.1725814728916
+ },
+ "z0500": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 912.2714292476346,
+  "response_factor": 0.8684159471446344,
+  "response_factor_error": 0.10770159923179774,
+  "white_factor": 2.0893022810040094,
+  "white_factor_error": 1.0202850874805263,
+  "chi2_two_factors": 910.7716610380068
+ },
+ "z0600": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 864.0632623593096,
+  "response_factor": 0.9975455768893308,
+  "response_factor_error": 0.1004135583959852,
+  "white_factor": 1.1697349303041469,
+  "white_factor_error": 0.7448272105659303,
+  "chi2_two_factors": 863.8344049610118
+ },
+ "z0700": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 863.6914791339608,
+  "response_factor": 1.0081876228029383,
+  "response_factor_error": 0.09973464383841284,
+  "white_factor": 1.18709174971955,
+  "white_factor_error": 0.462199329205279,
+  "chi2_two_factors": 862.4159382829899
+ },
+ "z0800": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 946.0295238934043,
+  "response_factor": 1.0959304438905302,
+  "response_factor_error": 0.08842052685389877,
+  "white_factor": 0.46619036229964056,
+  "white_factor_error": 0.6829029095966695,
+  "chi2_two_factors": 944.6528562755738
+ },
+ "z0900": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 941.9177392470344,
+  "response_factor": 1.0112377139254476,
+  "response_factor_error": 0.03795961757579079,
+  "white_factor": 1.0517136476994107,
+  "white_factor_error": 0.28770854342006874,
+  "chi2_two_factors": 941.7741401582089
+ },
+ "z1000": {
+  "model_from": "noprior",
+  "data": "bands_prod_heldout",
+  "bands": 971,
+  "chi2_no_free_parameter": 922.3482605826172,
+  "response_factor": 1.0001967870105832,
+  "response_factor_error": 0.04781325893176065,
+  "white_factor": 0.8757607443032132,
+  "white_factor_error": 0.549795157699387,
+  "chi2_two_factors": 922.291038363078
+ },
+ "z1500": {
+  "model_from": "full",
+  "data": "bands_prodh",
+  "bands": 1159,
+  "chi2_no_free_parameter": 1152.168439197755,
+  "response_factor": 1.0943888565859405,
+  "response_factor_error": 0.08098278162054091,
+  "white_factor": 0.8691085062819411,
+  "white_factor_error": 0.1434571473991002,
+  "chi2_two_factors": 1150.7616374649488
+ },
+ "z2000": {
+  "model_from": "full",
+  "data": "bands_prodh",
+  "bands": 1159,
+  "chi2_no_free_parameter": 1111.4427864354618,
+  "response_factor": 1.0046427113302157,
+  "response_factor_error": 0.09695653384709349,
+  "white_factor": 0.8329839730218159,
+  "white_factor_error": 0.0955266795263686,
+  "chi2_two_factors": 1103.1087231215745
+ },
+ "z2500": {
+  "model_from": "full",
+  "data": "bands_prodh",
+  "bands": 1159,
+  "chi2_no_free_parameter": 1198.7502088989197,
+  "response_factor": 0.5313034999334588,
+  "response_factor_error": 0.20113317936402572,
+  "white_factor": 0.9179927225544086,
+  "white_factor_error": 0.10831523589571121,
+  "chi2_two_factors": 1161.9419764997638
+ }
+}

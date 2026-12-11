@@ -14,12 +14,12 @@ from gaussian_response_z0500 import Theory, sr, optimize
 from shared_gaussian_z0500 import gaussians, joint_profile, NOISE_UNIT
 RF = ROOT / "reports/nn_sigma8/data/response_fit"
 def run(tag):
-    th = Theory(nonlinear=False)
-    bands = RF / ("bands_prod" if int(tag[1:]) <= 1000 else "bands_prodh")
+    th = Theory(nonlinear=True)
+    bands = RF / ("bands_prod" if int(tag[1:]) <= 1000 else "bands_prodh_full")
     fit = json.loads((RF / "noprior" / f"{tag}.json").read_text()); pars = np.array(fit["trials"][fit["retained"]-1]["full"])
     cov = np.load(RF / "cov" / f"modelcov_{tag}.npz"); C = cov["cov"]; fs = cov["fit_slice"]
     with np.load(bands / "bands_-1.npz") as f:
-        tpl = sr.templates(f, th, literature=True)
+        tpl = sr.templates(f, th, literature=True, kmax=sr.GAUSS_KMAX)
         pz = [p*th.dz for tr in sr.TRACERS for _, p in sr.slice_windows(f, th, tr)]
         im = list(f["maps"]).index(fit["map"])
         obs = np.concatenate([cl[im, sel] for tr in sr.TRACERS for cl, sel in zip(f[f"{tr}_cl"], [s for t, s, _, _ in tpl if t == tr], strict=True)])

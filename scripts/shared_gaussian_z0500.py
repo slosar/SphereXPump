@@ -20,20 +20,25 @@ def gaussians(z, centres, widths):
     return np.exp(-0.5 * ((z[:, None] - centres) / widths)**2)
 
 
-def joint_profile(z, operators, data, centres, widths):
+def joint_profile(z, operators, data, centres, widths, has_response=None):
+    """Least squares in the amplitudes at fixed shapes. Components with has_response False carry white
+    cross-power only (response amplitude zero). Returns chi^2, the amplitudes (response, then white, zeros
+    included) and the gradients with centre and width."""
     response, noise = operators
     delta = z[:, None] - centres
     shapes = gaussians(z, centres, widths)
-    design = np.column_stack((response @ shapes, noise @ shapes))
+    use = np.ones(len(centres), bool) if has_response is None else np.asarray(has_response, bool)
+    design = np.column_stack((response @ shapes[:, use], noise @ shapes))
     amps = np.linalg.lstsq(design, data, rcond=1e-12)[0]
     residual = design @ amps - data
-    a, b = np.split(amps, 2)
+    a = np.zeros(len(centres))
+    a[use], b = amps[:use.sum()], amps[use.sum():]
     gradient = 2 * ((residual @ response)[:, None] * a + (residual @ noise)[:, None] * b)
     weighted = gradient * shapes * delta / widths**2
-    return residual @ residual, amps, weighted.sum(axis=0), (weighted * delta / widths).sum(axis=0)
+    return residual @ residual, np.r_[a, b], weighted.sum(axis=0), (weighted * delta / widths).sum(axis=0)
 
 
-def fit_next(z, nodes, operators, data, centres, widths, anchor=(.5, .09), profile_fn=joint_profile):
+def fit_next(z, nodes, operators, data, centres, widths, anchor=(.5, .09), profile_fn=joint_profile, nrandom=120):
     # Cover all measured slice centres and the range from a minimum-width
     # peak to a survey-wide term. Jointly optimize all old and new shapes.
     starts = []
@@ -53,7 +58,8 @@ def fit_next(z, nodes, operators, data, centres, widths, anchor=(.5, .09), profi
         # Also search independently of the last optimum. Opposite-sign
         # components can nearly coincide and trap a warm-start search.
         rng = np.random.default_rng(5351 + len(centres))
-        for _ in range(120):
+        # About 1% of such starts reach the best third Gaussian of the z0 = 0.9 map: 120 starts miss it one time in five.
+        for _ in range(nrandom):
             ms = np.r_[anchor[0], rng.uniform(nodes[0], nodes[-1], size=len(centres))]
             widths_random = np.exp(rng.uniform(np.log(.04 * (1 + ms)), np.log(4)))
             widths_random[0] = anchor[1]

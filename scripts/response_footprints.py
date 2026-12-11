@@ -2,8 +2,8 @@
 
 python scripts/response_footprints.py
 
-Narrow maps: model fitted on the whole DESI overlap, data on the validation and held-out sky. Broad maps: model
-fitted on the whole overlap (dominated by the training area), data on the validation and held-out sky. The model
+All thirteen maps: model fitted on the whole DESI overlap (dominated by the training area), data on the validation
+and held-out sky. The model
 is evaluated with the band windows of the data footprint; chi2 uses the model covariance of that footprint. Free
 parameters: none, or one factor on the response and one on the white part.
 Writes reports/nn_sigma8/data/response_fit/footprints.json.
@@ -24,10 +24,10 @@ RF = ROOT / "reports/nn_sigma8/data/response_fit"
 
 
 def main():
-    th = Theory(nonlinear=False)
+    th = Theory(nonlinear=True)
     out = {}
     cases = [(z, "noprior", "bands_prod_heldout", "cov_heldout") for z in (100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)]
-    cases += [(z, "full", "bands_prodh", "cov") for z in (1500, 2000, 2500)]
+    cases += [(z, "noprior", "bands_prodh", "cov_heldout") for z in (1500, 2000, 2500)]
     cache = {}
     for z, fits, bands, covs in cases:
         tag = f"z{z:04d}"
@@ -35,7 +35,7 @@ def main():
         pars = np.array(fit["trials"][fit["retained"] - 1]["full"])
         if bands not in cache:
             with np.load(RF / bands / "bands_-1.npz") as f:
-                tpl = sr.templates(f, th, literature=True)
+                tpl = sr.templates(f, th, literature=True, kmax=sr.GAUSS_KMAX)
                 pz = [p * th.dz for tr in sr.TRACERS for _, p in sr.slice_windows(f, th, tr)]
                 cache[bands] = (tpl, pz, {k: f[k] for k in f.files})
         tpl, pz, f = cache[bands]

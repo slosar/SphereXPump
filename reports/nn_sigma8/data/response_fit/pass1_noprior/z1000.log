@@ -1,3 +1,4 @@
-z1000_lam3ft_s0 1 1106.8348441855899 14.500945228149238 True
-z1000_lam3ft_s0 2 1032.7939774606757 4.657970257973106 True
-z1000_lam3ft_s0 3 1008.3854734337515 0.0005092707030936765 False
+z1000_lam3ft_s0 1 [True] 1491.1630952438145 20.62134222921705 True
+z1000_lam3ft_s0 2 [True, True] 1372.574706815154 {'previous_chi2_excess': 4.002873738134894, 'previous_fit_bad': True} True
+z1000_lam3ft_s0 3 [True, True, True] 1315.2839006394563 {'previous_chi2_excess': 1.747882417899772, 'previous_fit_bad': False} True
+z1000_lam3ft_s0 4 [True, True, True, True] 1305.3010144621555 {'previous_chi2_excess': 0.6973593172234591, 'previous_fit_bad': False} False

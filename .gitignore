@@ -21,4 +21,10 @@ reports/nn_sigma8/data/spectra_prodh_*.npz
 # response fits of 2026-12-08: band powers and covariances (about 400 MB; made on NERSC, see NG_response_fits.md)
 reports/nn_sigma8/data/response_fit/bands_*/
 reports/nn_sigma8/data/response_fit/cov*/
+reports/nn_sigma8/data/response_fit/k15/cov*/
 reports/nn_sigma8/data/namaster_cov_z0500.npz
+# trial outputs of a selection rule that was not adopted
+reports/nn_sigma8/data/gauss_gain/
+reports/nn_sigma8/data/response_fit/k15/gain/
+# link to a checkout of the paper source
+Paper

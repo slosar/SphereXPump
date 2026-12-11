@@ -6,6 +6,15 @@ state, of all tests and of the plan: `docs/STATUS.md` (2026-11-25).
 
 ## 0. Start here (state on 2026-12-03)
 
+**Update 2026-12-11: the repository was brought up to date and made public for the paper (section
+"Reproducibility" of the paper points to it). `README.md` is the entry point for outside readers; the analysis as
+it is in the paper is recorded in `NG_response_fits.md` from "Final state" to the end. Nothing is running or
+queued.**
+
+**Update 2026-12-10: the kernels were refitted on k < 0.25 h/Mpc with halofit, all maps on the whole DESI overlap, and
+everything downstream and the paper text were redone (not committed, not pushed). Start with the section "Final
+state" of `NG_response_fits.md`.**
+
 **Update 2026-12-08: the redshift kernels are now Gaussian sums fitted with a model-spectra covariance, and all
 sigma_8 results and the paper were redone with them. Start with `NG_response_fits.md` in the repository root;
 the text below describes the state before that and is kept as history. Nothing is running or queued; the work of

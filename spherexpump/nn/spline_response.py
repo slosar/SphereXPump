@@ -17,6 +17,16 @@ from . import response as R
 from .target_multi import bias_ext
 
 TRACERS = ("BGS_BRIGHT", "LRG", "QSO")
+LINEAR_KMAX = 0.15          # h/Mpc: bands of the spline fits and of the sigma_8 fits
+# Bands of the Gaussian response fits, with the non-linear (halofit) matter power in the templates (user,
+# 2026-12-10). The band powers stop at l = 800, so slices beyond z = 1.65 end at k = 0.24 to 0.18 h/Mpc.
+GAUSS_KMAX = 0.25
+
+
+def band_selection(edges, th, z, kmax):
+    """Complete bands from l = 30 to kmax chi(z)."""
+    lcut = kmax * np.interp(z, th.z, th.chi) * R.COSMO["H0"] / 100
+    return (edges[:-1] >= 30) & (edges[1:] - 1 <= lcut)
 
 
 def spline_basis(z, nodes):
@@ -56,7 +66,7 @@ def slice_kernels(full, th):
     return out
 
 
-def templates(full, th, basis=None, literature=False):
+def templates(full, th, basis=None, literature=False, kmax=LINEAR_KMAX):
     """Projection on basis columns, or on the redshift quadrature grid when basis is omitted.
 
     The fourth entry is the magnification term per unit coefficient for quasars and zero for the
@@ -81,8 +91,7 @@ def templates(full, th, basis=None, literature=False):
                 behind = np.cumsum(q[::-1])[::-1] - th.chi * np.cumsum((q / th.chi)[::-1])[::-1]
                 g = th.pref * (1 + th.z) * th.chi / th.hc * behind * th.dz
                 mag = w * g if basis is None else w @ (g[:, None] * basis)
-            lcut = .15 * np.interp(z, th.z, th.chi) * R.COSMO["H0"] / 100
-            sel = (full["edges"][:-1] >= 30) & (full["edges"][1:] - 1 <= lcut)
+            sel = band_selection(full["edges"], th, z, kmax)
             if sel.sum() < 2:
                 raise ValueError(f"{tr} z={z}: fewer than two linear bands")
             templates.append((tr, sel, density, mag))
