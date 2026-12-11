@@ -5,8 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "spherexpump"
 version = "1.1.0"
-description = "Legacy Surveys and DESI on the SPHEREx pixel grid, and a local network that maps SPHEREx spectra to large-scale structure"
+description = "Redshift slices without object catalogs: a local network that turns the SPHEREx spectral cube into maps of large-scale structure in redshift windows"
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = ["numpy", "fitsio", "h5py", "healpy"]
 

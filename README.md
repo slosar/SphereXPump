@@ -108,3 +108,7 @@ that no flag reaches it, the defaults of the training script, the file-name rule
 `spherexpump/cli.py` and the modules beside it file Legacy Surveys sources and DESI redshifts under the
 full-resolution SPHEREx pixels, one file per SPHEREx tile (`docs/DATA_FORMAT.md`, `docs/PIPELINE.md`,
 `reports/v1/report.md`). It was the starting point of the project and is not used by the network or the paper.
+
+## Licence
+
+MIT; see `LICENSE`.
